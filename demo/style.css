@@ -143,3 +143,10 @@ ul.report { font-size: 14px; }
 .probe input[type=range].untouched::-webkit-slider-thumb { opacity: 0; }
 .probe input[type=range].untouched::-moz-range-thumb { opacity: 0; }
 .probe .section { margin-bottom: 18px; }
+
+/* WebGazer's gaze point (researcher view, ?showgaze=1): blue, so it is not mixed up with the red dot. */
+.gaze-dot-webgazer {
+  position: fixed; left: -9px; top: -9px; z-index: 41; width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(40, 90, 214, 0.45); border: 2px solid rgba(40, 90, 214, 0.9); pointer-events: none;
+}
+.gaze-dot-webgazer[hidden] { display: none; }

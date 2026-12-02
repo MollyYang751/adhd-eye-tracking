@@ -103,12 +103,32 @@ Both use the same clock (`t_ms`), so they line up with each other and with `even
 
 **Settings in the address**
 
+- `gazesource=webgazer`: use WebGazer for the gaze points instead of GazeRecorder (see below).
 - `gazesource=mediapipe`: do not use GazeRecorder; MediaPipe does the gaze too (as before v4).
-- `compare=1` (pilot only): also train the MediaPipe gaze model, and measure both on the same test dots. The researcher report shows both errors. Adds about 20 s per calibration.
+- `compare=1` (pilot only): run **all three** gaze trackers in one session (GazeRecorder, WebGazer, and the MediaPipe gaze model) and measure them on the same test dots. The researcher report (with `showgaze=1`) shows all three errors. `gazesource` still picks the main one. Adds about 20 s per calibration, and needs a fast computer.
 
 `gazecloud.csv` columns: `t_ms` (shared clock), `gc_time` (GazeRecorder's own time), `state` (0 = valid, -1 = face lost, 1 = not calibrated), `x`, `y` (raw, CSS px), `gaze_x`, `gaze_y` (drift-corrected), `gaze_sx`, `gaze_sy` (drift-corrected and smoothed; use these).
 
 GazeRecorder says its accuracy is about 1 degree. This is the company's own claim. Our test dots measure it for each person.
+
+## WebGazer (option, since v4.1)
+
+[WebGazer](https://webgazer.cs.brown.edu/) is a free, open source eye tracker from Brown University. It runs fully in the browser: no camera images leave the computer, and no sign-up or address registration is needed. It still needs a hosted site (https, e.g. GitHub Pages, or `localhost`), not a file opened on the laptop.
+
+- Use it as the main tracker: `index.html?gazesource=webgazer`
+- Compare it with GazeRecorder and MediaPipe: `index.html?compare=1&showgaze=1` (a blue dot is WebGazer, a red dot is the main tracker)
+
+How it is set up (`demo/webgazer-tracker.js`):
+
+- It uses the same camera stream as the rest of the site, so the camera opens only once.
+- It learns only from our 13 calibration dots and the head-movement dot (8 points per dot). Its normal learning from mouse clicks is turned off, so every participant gets the same calibration.
+- Its own smoothing is off; the same One Euro smoothing as for GazeRecorder is used, so the two are compared fairly.
+- Test dots (`gaze_validation` with `source: webgazer`) and drift checks (`drift_check` with `source: webgazer`) work like for the other trackers.
+- If WebGazer cannot load, the site logs `webgazer_failed` and uses the MediaPipe gaze model.
+
+`webgazer.csv` columns: `t_ms` (shared clock), `state` (0 = valid, 1 = no point), `x`, `y` (raw, CSS px), `gaze_x`, `gaze_y` (drift-corrected), `gaze_sx`, `gaze_sy` (drift-corrected and smoothed; use these).
+
+Tested only with a recorded video as a fake camera (the person in the video was not looking at the dots, so the error numbers from that test mean nothing). WebGazer's own paper reports errors of about 4 degrees, so expect it to be less accurate than GazeRecorder claims. Measure it on yourself with `compare=1` before choosing.
 
 ## Eye tracking (MediaPipe)
 
@@ -312,6 +332,7 @@ demo/
   app.js                  Session flow, screens, recording, saving, and CONFIG
   gaze.js                 MediaPipe tracking (blinks, head, iris), its gaze model, set-up guide, gaze.csv
   gazecloud.js            GazeRecorder gaze points (GazeCloudAPI), gazecloud.csv
+  webgazer-tracker.js     WebGazer gaze points (option), webgazer.csv
   logic.js                Passage assignment, probe timing, time limits, score, CSV,
                           eye features, head pose, gaze model fitting, smoothing
   tests/logic.test.js     Tests for logic.js
@@ -340,6 +361,6 @@ Reading passages and questions come from OneStopQA (Berzak, Malmaud & Levy, 2020
 
 We excerpted the passages, removed the annotation tags, and selected one question per paragraph. `demo/passages.js` is shared under the same license.
 
-Gaze points use [GazeRecorder](https://gazerecorder.com/gazecloudapi/) (GazeCloudAPI, free for non-commercial use, loaded from api.gazerecorder.com). Eye tracking uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Google, Apache License 2.0), loaded from a CDN at run time.
+Gaze points use [GazeRecorder](https://gazerecorder.com/gazecloudapi/) (GazeCloudAPI, free for non-commercial use, loaded from api.gazerecorder.com). The WebGazer option uses [WebGazer.js](https://webgazer.cs.brown.edu/) 3.5.3 (Papoutsaki et al., 2016, IJCAI; GPLv3, LGPLv3 for small users), loaded from cdn.jsdelivr.net at run time and not changed. Eye tracking uses [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) (Google, Apache License 2.0), loaded from a CDN at run time.
 
 The repository has no license for the rest of the code yet.

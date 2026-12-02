@@ -11,15 +11,27 @@ const SHOW_GAZE = PARAMS.has('showgaze');
 // ?gaze=off turns live eye tracking off, for a computer that is too slow for it.
 // The video is still recorded, so gaze can be computed offline.
 const GAZE_OFF = PARAMS.get('gaze') === 'off';
-// Where the gaze points come from. GazeRecorder (GazeCloudAPI) by default;
-// ?gazesource=mediapipe uses our own MediaPipe gaze model instead. Blinks,
-// eye openness and head movement always come from MediaPipe.
-const GAZE_SOURCE = PARAMS.get('gazesource') === 'mediapipe' ? 'mediapipe' : 'gazerecorder';
-// ?compare=1 (pilot only): also train the MediaPipe gaze model, so both are
-// measured on the same test dots.
+// Where the main gaze points come from. GazeRecorder (GazeCloudAPI) by default;
+// ?gazesource=webgazer uses WebGazer (free, runs in the browser);
+// ?gazesource=mediapipe uses our own MediaPipe gaze model. Blinks, eye
+// openness and head movement always come from MediaPipe.
+const SOURCE_PARAM = PARAMS.get('gazesource');
+const GAZE_SOURCE = ['mediapipe', 'webgazer'].includes(SOURCE_PARAM) ? SOURCE_PARAM : 'gazerecorder';
+// ?compare=1 (pilot only): run all three gaze trackers (GazeRecorder,
+// WebGazer and the MediaPipe gaze model) in one session, and measure them on
+// the same test dots. The main one is still chosen by gazesource.
 const COMPARE = PARAMS.has('compare');
+const WANT_CLOUD = !GAZE_OFF && (GAZE_SOURCE === 'gazerecorder' || COMPARE);
+const WANT_WEBGAZER = !GAZE_OFF && (GAZE_SOURCE === 'webgazer' || COMPARE);
 let cloudFailed = false;
-const useCloud = () => GAZE_SOURCE === 'gazerecorder' && !cloudFailed && !GAZE_OFF;
+let webgazerFailed = false;
+// Is GazeRecorder / WebGazer in use (as the main tracker or for comparison)?
+const useCloud = () => WANT_CLOUD && !cloudFailed;
+const useWebGazer = () => WANT_WEBGAZER && !webgazerFailed;
+// The tracker whose points are the main ones. If the chosen one fails, the
+// MediaPipe gaze model is used instead.
+const mainSource = () => (GAZE_SOURCE === 'gazerecorder' && useCloud() ? 'gazerecorder'
+  : GAZE_SOURCE === 'webgazer' && useWebGazer() ? 'webgazer' : 'mediapipe');
 
 // The whole session is kept under 20 minutes: 3 passages per block, a short
 // baseline, and a stress rating after each passage instead of timed pop-ups.
@@ -182,7 +194,8 @@ function dataFiles() {
     'frames.csv': Logic.csv(session.frames, ['frame', 't_ms', 'media_time_s']),
     'probes.csv': Logic.csv(session.probes, ['block', 'probe', 'scheduled_ms', 'open_t_ms', 'close_t_ms', 'vas', 'focus']),
     'gaze.csv': Gaze.csv(),
-    ...(GAZE_SOURCE === 'gazerecorder' ? { 'gazecloud.csv': GazeCloud.csv() } : {}),
+    ...(WANT_CLOUD ? { 'gazecloud.csv': GazeCloud.csv() } : {}),
+    ...(WANT_WEBGAZER ? { 'webgazer.csv': WebGazerTracker.csv() } : {}),
     'answers.csv': Logic.csv(session.answers, ['block', 'passage', 'question', 'chosen', 'correct', 'display_order', 'timed_out', 'skipped', 'read_ms', 'answer_ms', 'read_limit_ms', 'answer_limit_ms', 'shown_score']),
     'session.json': JSON.stringify({
       id: session.id, demo: DEMO, dev: DEV, config: CONFIG, read_size: session.readSize,
@@ -190,8 +203,10 @@ function dataFiles() {
       assignment: session.assignment, finished: session.finished,
       screen: { width: innerWidth, height: innerHeight, device_pixel_ratio: devicePixelRatio },
       gaze: Gaze.info(),
-      gaze_source: useCloud() ? 'gazerecorder' : 'mediapipe',
-      gazerecorder: GAZE_SOURCE === 'gazerecorder' ? GazeCloud.info() : null,
+      gaze_source: mainSource(),
+      gaze_compare: COMPARE,
+      gazerecorder: WANT_CLOUD ? GazeCloud.info() : null,
+      webgazer: WANT_WEBGAZER ? WebGazerTracker.info() : null,
     }, null, 2),
   };
 }
@@ -257,6 +272,7 @@ const recorder = {
     // Eye-tracker rows are logged from the same moment as the video.
     Gaze.setLogging(true);
     GazeCloud.setLogging(true);
+    WebGazerTracker.setLogging(true);
     this.media.start(CONFIG.chunkMs);
   },
   async stop() {
@@ -376,6 +392,29 @@ function backgroundScreen() {
   });
 }
 
+function webgazerFailure(error) {
+  webgazerFailed = true;
+  log('webgazer_failed', String(error && error.message || error));
+  const status = $('webgazer-status');
+  if (status) {
+    status.textContent = `WebGazer not available (${error && error.message || error}).${GAZE_SOURCE === 'webgazer' ? ' The MediaPipe gaze model will be used instead.' : ''}`;
+    status.className = 'status bad';
+  }
+}
+
+// Starts WebGazer on the site's own camera stream (the camera opens only once).
+function startWebGazer() {
+  if (WebGazerTracker.started || webgazerFailed) return;
+  WebGazerTracker.start(recorder.stream, { showDot: SHOW_GAZE }).then(() => {
+    log('webgazer_started', WebGazerTracker.info());
+    const status = $('webgazer-status');
+    if (status) {
+      status.textContent = GAZE_SOURCE === 'webgazer' ? 'WebGazer started: it will do the gaze points.' : 'WebGazer started (for comparison).';
+      status.className = 'status ok';
+    }
+  }).catch((error) => webgazerFailure(error));
+}
+
 function cameraScreen() {
   return new Promise((resolve) => {
     render('camera', `<div class="page">
@@ -387,6 +426,7 @@ function cameraScreen() {
       <p class="status" id="face-status">Loading eye tracker...</p>
       <ul class="checks" id="setup-checks"></ul>
       <p class="status" id="cloud-status"></p>
+      <p class="status" id="webgazer-status"></p>
       <div class="actions">
         <button class="primary" id="go" type="button" disabled>Continue</button>
         <button class="secondary" id="retry" type="button" hidden>Try camera again</button>
@@ -435,8 +475,9 @@ function cameraScreen() {
         $('cam-status').textContent = `Camera on: ${settings.width}x${settings.height}`;
         $('cam-status').className = 'status ok';
         $('go').disabled = false;
-        Gaze.attach(video, { showDot: SHOW_GAZE && !useCloud() });
+        Gaze.attach(video, { showDot: SHOW_GAZE && mainSource() === 'mediapipe' });
         fpsLoop();
+        if (useWebGazer()) startWebGazer();
       } catch (error) {
         log('camera_failed', String(error));
         $('cam-status').textContent = `Camera unavailable: ${error.message}`;
@@ -449,18 +490,25 @@ function cameraScreen() {
     startCamera();
 
     // GazeRecorder: load its script now, so a problem shows before the session starts.
-    if (GAZE_SOURCE === 'gazerecorder' && !GAZE_OFF) {
+    if (WANT_CLOUD) {
       $('cloud-status').textContent = 'Loading GazeRecorder...';
       GazeCloud.load().then(() => {
         log('gazerecorder_loaded');
-        $('cloud-status').textContent = 'GazeRecorder loaded: it will do the gaze points.';
+        $('cloud-status').textContent = GAZE_SOURCE === 'gazerecorder'
+          ? 'GazeRecorder loaded: it will do the gaze points.' : 'GazeRecorder loaded (for comparison).';
         $('cloud-status').className = 'status ok';
       }).catch((error) => {
         cloudFailed = true;
         log('gazerecorder_failed', String(error.message || error));
-        $('cloud-status').textContent = `GazeRecorder not available (${error.message}). The MediaPipe gaze model will be used instead.`;
+        $('cloud-status').textContent = `GazeRecorder not available (${error.message}).${GAZE_SOURCE === 'gazerecorder' ? ' The MediaPipe gaze model will be used instead.' : ''}`;
         $('cloud-status').className = 'status bad';
       });
+    }
+
+    // WebGazer: load its script now. It starts once the camera is on.
+    if (WANT_WEBGAZER) {
+      $('webgazer-status').textContent = 'Loading WebGazer...';
+      WebGazerTracker.load().catch((error) => webgazerFailure(error));
     }
 
     (GAZE_OFF ? Promise.reject(new Error('turned off with ?gaze=off')) : Gaze.load()).then(() => {
@@ -503,31 +551,55 @@ async function calibrationDot(x, y, label, phase, { settleMs = CONFIG.gaze.settl
   log('calibration_dot', { phase, x_pct: x, y_pct: y, ...target }, label);
   const settle = Math.min(settleMs, dotMs / 2);
   // In developer mode one key press skips the remaining dots.
-  if (await step(pause(settle))) return { samples: [], cloudSamples: [], skipped: true, target };
+  if (await step(pause(settle))) return { samples: [], cloudSamples: [], wgSamples: [], skipped: true, target };
   Gaze.startCollect(target);
   GazeCloud.startCollect(target);
+  // WebGazer learns from the training dots and the head-movement dot.
+  WebGazerTracker.startCollect(target, { train: phase === 'train' || phase === 'head' });
   let skipped = false;
   let samples = [];
   let cloudSamples = [];
+  let wgSamples = [];
   try {
     skipped = await step(pause(dotMs - settle));
   } finally {
     samples = Gaze.stopCollect();
     cloudSamples = GazeCloud.stopCollect();
+    wgSamples = WebGazerTracker.stopCollect();
   }
-  return { samples, cloudSamples, skipped, target };
+  return { samples, cloudSamples, wgSamples, skipped, target };
 }
 
 async function runDots(positions, label, phase) {
   const samples = [];
   const cloudSamples = [];
+  const wgSamples = [];
   for (const [x, y] of Logic.shuffle(positions)) {
     const dot = await calibrationDot(x, y, label, phase);
     samples.push(...dot.samples);
     cloudSamples.push(...dot.cloudSamples);
-    if (dot.skipped) return { samples, cloudSamples, skipped: true };
+    wgSamples.push(...dot.wgSamples);
+    if (dot.skipped) return { samples, cloudSamples, wgSamples, skipped: true };
   }
-  return { samples, cloudSamples, skipped: false };
+  return { samples, cloudSamples, wgSamples, skipped: false };
+}
+
+// Accuracy of one tracker on the test dots, with the error as % of screen width.
+function testQuality(evaluate, samples) {
+  const quality = evaluate(samples, CONFIG.gaze);
+  if (quality.ok) quality.error_pct_of_width = +((100 * quality.mean_error_px) / innerWidth).toFixed(1);
+  return quality;
+}
+
+// One line of the researcher report for one tracker.
+function qualityLine(name, q) {
+  return q && q.ok ? `${name}: ${q.mean_error_px} px (${q.error_pct_of_width}% of screen width, about ${q.mean_error_deg} degrees). Jitter ${q.precision_px} px.` : `${name}: no usable data.`;
+}
+
+// Is the main tracker's error small enough?
+function goodQuality(byName) {
+  const q = byName[mainSource()];
+  return !!(q && q.ok && q.error_pct_of_width <= CONFIG.gaze.maxErrorPct);
 }
 
 // GazeRecorder calibration: GazeRecorder's own moving-dot calibration, then
@@ -555,31 +627,48 @@ async function calibrationCloud(label) {
       return false;
     }
     log('gazerecorder_calibrated', { attempt }, label);
-    // Optional: the MediaPipe gaze model too, to compare both on the same test dots.
+    // Optional: also the MediaPipe gaze model (?compare=1) and WebGazer, trained
+    // on our dots, so all are measured on the same test dots.
     let mpFit = null;
-    if (COMPARE && Gaze.ready) {
+    let wgFit = null;
+    const trainMp = COMPARE && Gaze.ready;
+    const trainWg = useWebGazer() && WebGazerTracker.started;
+    if (trainMp || trainWg) {
+      if (trainWg) WebGazerTracker.reset();
       const train = await runDots(CONFIG.gaze.trainDots, label, 'train');
       if (train.skipped) break;
-      mpFit = Gaze.fit(train.samples, `${label}${attempt > 1 ? `_${attempt}` : ''}`, CONFIG.gaze);
-      log('gaze_model_fit', { attempt, ...mpFit }, label);
+      if (trainMp) {
+        mpFit = Gaze.fit(train.samples, `${label}${attempt > 1 ? `_${attempt}` : ''}`, CONFIG.gaze);
+        log('gaze_model_fit', { attempt, ...mpFit }, label);
+      }
+      if (trainWg) {
+        wgFit = WebGazerTracker.finishCalibration();
+        log('gaze_model_fit', { attempt, ...wgFit }, label);
+      }
     }
     const test = await runDots(CONFIG.gaze.testDots, label, 'test');
     if (test.skipped) break;
     Gaze.setHeadReference(test.samples);
-    const quality = GazeCloud.evaluate(test.cloudSamples, CONFIG.gaze);
-    if (quality.ok) quality.error_pct_of_width = +((100 * quality.mean_error_px) / innerWidth).toFixed(1);
+    const quality = testQuality(GazeCloud.evaluate, test.cloudSamples);
     log('gaze_validation', { attempt, ...quality }, label);
     let mpQuality = null;
     if (mpFit && mpFit.ok) {
-      mpQuality = Gaze.evaluate(test.samples, CONFIG.gaze);
-      if (mpQuality.ok) mpQuality.error_pct_of_width = +((100 * mpQuality.mean_error_px) / innerWidth).toFixed(1);
+      mpQuality = testQuality(Gaze.evaluate, test.samples);
       log('gaze_validation', { attempt, source: 'mediapipe', ...mpQuality }, label);
     }
-    const good = quality.ok && quality.error_pct_of_width <= CONFIG.gaze.maxErrorPct;
+    let wgQuality = null;
+    if (wgFit) {
+      wgQuality = testQuality(WebGazerTracker.evaluate, test.wgSamples);
+      log('gaze_validation', { attempt, ...wgQuality }, label);
+    }
+    // The main tracker decides. If WebGazer is main but gave no data, GazeRecorder decides.
+    const good = goodQuality({ gazerecorder: quality, webgazer: wgQuality || quality, mediapipe: mpQuality || quality });
     if (SHOW_GAZE || DEV) {
-      const line = (name, q) => (q && q.ok ? `${name}: ${q.mean_error_px} px (${q.error_pct_of_width}% of screen width, about ${q.mean_error_deg} degrees). Jitter ${q.precision_px} px.` : `${name}: no usable data.`);
       await message('calibration-report', 'Calibration check (researcher view)',
-        `<p class="status ${good ? 'ok' : 'bad'}">${escapeHtml(line('GazeRecorder', quality))}</p>${mpQuality ? `<p class="status">${escapeHtml(line('MediaPipe', mpQuality))}</p>` : ''}`, 'Continue');
+        `<p class="status ${good ? 'ok' : 'bad'}">Main tracker: ${escapeHtml(mainSource())}</p>`
+        + `<p class="status">${escapeHtml(qualityLine('GazeRecorder', quality))}</p>`
+        + (wgQuality ? `<p class="status">${escapeHtml(qualityLine('WebGazer', wgQuality))}</p>` : '')
+        + (mpQuality ? `<p class="status">${escapeHtml(qualityLine('MediaPipe', mpQuality))}</p>` : ''), 'Continue');
     }
     if (good || attempt === CONFIG.gaze.maxAttempts) break;
     await message('calibration-again', 'Once more, please',
@@ -605,6 +694,8 @@ async function calibration(label) {
 
   for (let attempt = 1; attempt <= CONFIG.gaze.maxAttempts; attempt++) {
     render('calibration', '<div class="stage" id="stage"></div>');
+    const trainWg = useWebGazer() && WebGazerTracker.started;
+    if (trainWg) WebGazerTracker.reset();
     const train = await runDots(grid, label, 'train');
     if (train.skipped) { log('gaze_model_skipped', { reason: 'dev_skip', attempt }, label); break; }
     const head = await calibrationDot(50, 50, label, 'head', {
@@ -613,20 +704,29 @@ async function calibration(label) {
     });
     if (head.skipped) { log('gaze_model_skipped', { reason: 'dev_skip', attempt }, label); break; }
     train.samples.push(...head.samples);
-    if (!Gaze.ready) { log('gaze_model_skipped', { reason: 'tracker_unavailable', attempt }, label); break; }
+    if (!Gaze.ready && !trainWg) { log('gaze_model_skipped', { reason: 'tracker_unavailable', attempt }, label); break; }
 
-    const fit = Gaze.fit(train.samples, `${label}${attempt > 1 ? `_${attempt}` : ''}`, CONFIG.gaze);
+    const fit = Gaze.ready ? Gaze.fit(train.samples, `${label}${attempt > 1 ? `_${attempt}` : ''}`, CONFIG.gaze)
+      : { ok: false, reason: 'tracker_unavailable', points: 0 };
     log('gaze_model_fit', { attempt, ...fit }, label);
+    const wgFit = trainWg ? WebGazerTracker.finishCalibration() : null;
+    if (wgFit) log('gaze_model_fit', { attempt, ...wgFit }, label);
     let quality = null;
-    if (fit.ok) {
+    let wgQuality = null;
+    if (fit.ok || wgFit) {
       const test = await runDots(CONFIG.gaze.testDots, label, 'test');
       if (test.skipped) break;
-      quality = Gaze.evaluate(test.samples, CONFIG.gaze);
-      if (quality.ok) quality.error_pct_of_width = +((100 * quality.mean_error_px) / innerWidth).toFixed(1);
-      log('gaze_validation', { attempt, ...quality }, label);
+      if (fit.ok) {
+        quality = testQuality(Gaze.evaluate, test.samples);
+        log('gaze_validation', { attempt, ...quality }, label);
+      }
+      if (wgFit) {
+        wgQuality = testQuality(WebGazerTracker.evaluate, test.wgSamples);
+        log('gaze_validation', { attempt, ...wgQuality }, label);
+      }
     }
-    const good = quality && quality.ok && quality.error_pct_of_width <= CONFIG.gaze.maxErrorPct;
-    if (SHOW_GAZE || DEV) await calibrationReport(fit, quality, good, attempt < CONFIG.gaze.maxAttempts);
+    const good = goodQuality({ mediapipe: quality, webgazer: wgQuality, gazerecorder: quality });
+    if (SHOW_GAZE || DEV) await calibrationReport(fit, quality, good, attempt < CONFIG.gaze.maxAttempts, wgQuality);
     if (good || attempt === CONFIG.gaze.maxAttempts) break;
     await message('calibration-again', 'Once more, please',
       '<p>Let\'s do the dots one more time.</p><ul><li>Sit back in the same place as before.</li><li>Keep your head steady.</li><li>Look right at the centre of each dot.</li></ul>', 'Start');
@@ -636,7 +736,7 @@ async function calibration(label) {
 
 // Researcher view only: the result of the calibration check, with a map of
 // the test dots (circles) and where the model put the gaze (crosses).
-function calibrationReport(fit, quality, good, canRepeat) {
+function calibrationReport(fit, quality, good, canRepeat, wgQuality = null) {
   const text = !fit.ok ? `Gaze model not trained (${fit.reason}: ${fit.points} usable dots).`
     : !quality || !quality.ok ? 'Gaze model trained, but the test dots gave no usable frames.'
       : `Test error: ${quality.mean_error_px} px on average (${quality.error_pct_of_width}% of screen width, about ${quality.mean_error_deg} degrees). ${good ? 'Good enough.' : canRepeat ? 'Poor: calibration will repeat once.' : 'Still poor. Check the light and the sitting position before the next calibration.'}`;
@@ -653,7 +753,8 @@ function calibrationReport(fit, quality, good, canRepeat) {
       <path d="M${p.gaze_x - W / 120} ${p.gaze_y}h${W / 60}M${p.gaze_x} ${p.gaze_y - W / 120}v${W / 60}" class="g"/>`).join('');
     map = `<svg class="cal-map" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><rect x="0" y="0" width="${W}" height="${H}" class="b"/>${marks}</svg>`;
   }
-  return message('calibration-report', 'Calibration check (researcher view)', `<p class="status ${good ? 'ok' : 'bad'}">${escapeHtml(text)}</p>${details}${map}`, 'Continue');
+  const wgLine = wgQuality ? `<p class="status">${escapeHtml(qualityLine('WebGazer', wgQuality))} Main tracker: ${escapeHtml(mainSource())}.</p>` : '';
+  return message('calibration-report', 'Calibration check (researcher view)', `<p class="status ${good ? 'ok' : 'bad'}">${escapeHtml(text)}</p>${wgLine}${details}${map}`, 'Continue');
 }
 
 // Before each passage: one dot in the middle. This corrects slow drift, for
@@ -661,19 +762,24 @@ function calibrationReport(fit, quality, good, canRepeat) {
 // Returns false if the drift was too big to correct.
 async function driftCheck(ctx) {
   const cloud = useCloud() && GazeCloud.ready;
-  if (!cloud && !Gaze.hasModel) return true;
+  const wg = useWebGazer() && WebGazerTracker.ready;
+  if (!cloud && !wg && !Gaze.hasModel) return true;
   render('drift', '<div class="stage" id="stage"></div>');
-  const { samples, cloudSamples, skipped, target } = await calibrationDot(50, 50, ctx.block, 'drift',
+  const { samples, cloudSamples, wgSamples, skipped, target } = await calibrationDot(50, 50, ctx.block, 'drift',
     { settleMs: CONFIG.gaze.drift.settleMs, dotMs: CONFIG.gaze.drift.dotMs });
   if (skipped) return true;
   const maxPx = (CONFIG.gaze.drift.maxPctOfWidth / 100) * innerWidth;
   // The MediaPipe model (if any, e.g. with ?compare=1) is corrected too, and logged.
   const mp = Gaze.hasModel ? Gaze.driftCheck(samples, target, maxPx) : null;
   if (mp) log('drift_check', { source: 'mediapipe', ...mp }, ctx.block);
-  if (!cloud) return mp.ok || mp.reason === 'too_few_frames';
-  const result = GazeCloud.driftCheck(cloudSamples, target, maxPx);
-  log('drift_check', result, ctx.block);
-  return result.ok || result.reason === 'too_few_frames';
+  const wgResult = wg ? WebGazerTracker.driftCheck(wgSamples, target, maxPx) : null;
+  if (wgResult) log('drift_check', wgResult, ctx.block);
+  const cloudResult = cloud ? GazeCloud.driftCheck(cloudSamples, target, maxPx) : null;
+  if (cloudResult) log('drift_check', cloudResult, ctx.block);
+  // The main tracker decides if the drift was too big.
+  const main = mainSource();
+  const result = (main === 'gazerecorder' && cloudResult) || (main === 'webgazer' && wgResult) || mp || cloudResult || wgResult;
+  return !result || result.ok || result.reason === 'too_few_frames';
 }
 
 function message(name, title, body, button) {
@@ -1065,6 +1171,7 @@ async function saveEverything() {
   try {
     Gaze.stop();
     GazeCloud.stop();
+    WebGazerTracker.stop();
     log('gaze_stats', Gaze.stats());
     await recorder.stop();
     session.finished = true;
