@@ -20,12 +20,16 @@ const CONFIG = {
   // Each story = 3 sentences (one per screen) + 1 question.
   storiesPerPart: DEMO ? 3 : 10,
   practiceStories: 1,
+  // Which stories each part uses: 'easy' (STORIES) or 'hard' (HARD_STORIES), in stories.js.
+  // If both parts use the same list, it is split in two, differently for each person.
+  partAStories: 'hard',
+  partBStories: 'hard',
 
   // ---------- Text ----------
   // The sentence is one line, in the middle of the screen.
   // The font is as big as possible, between these two sizes (CSS pixels).
   fontMaxPx: 56,
-  fontMinPx: 34,
+  fontMinPx: 28,
   // The sentence may use this part of the screen width.
   lineWidthFraction: 0.9,
 

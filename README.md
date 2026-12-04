@@ -46,7 +46,10 @@ Each story: a dot in the middle (fixes tracker drift) → 3 sentences (press **S
 - More stressors are ready but turned off: mental math, sounds, "your results will be compared".
   Turn them on in `app/config.js` (`math: true`, `sounds: true`, `evaluationMessage: true`).
 
-The stories are split into Part A and Part B differently for each person (mixed by their ID),
+There are two story lists in `app/stories.js`: **easy** (`STORIES`) and **hard** (`HARD_STORIES`,
+TOEFL-style words, longer sentences, and 3 answers that all sound possible at first).
+`partAStories` and `partBStories` in `app/config.js` choose the list for each part.
+When both parts use the same list, it is split in two differently for each person (mixed by their ID),
 so the two parts are equally hard on average.
 
 ## Settings in the address

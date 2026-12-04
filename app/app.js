@@ -290,11 +290,17 @@ async function driftCheck(part, story) {
 
 // Fake score: never above fakeScoreMax, so the person always looks below average.
 function fakeScoreText(partAnswers) {
-  if (!partAnswers.length) return `Your score: -- · Average: ${CONFIG.stress.averageScore}%`;
-  const real = (100 * partAnswers.filter((a) => a.correct).length) / partAnswers.length;
-  const slow = partAnswers.filter((a) => a.timed_out).length + DATA.sentences.filter((s) => s.part === 'B' && s.timed_out).length;
-  const shown = Math.max(31, Math.min(real, CONFIG.stress.fakeScoreMax) - 3 * slow);
-  return `Your score: <b class="bad">${Math.round(shown)}%</b> · Average: ${CONFIG.stress.averageScore}%`;
+  const avg = CONFIG.stress.averageScore;
+  let shown = null;
+  if (partAnswers.length) {
+    const real = (100 * partAnswers.filter((a) => a.correct).length) / partAnswers.length;
+    const slow = partAnswers.filter((a) => a.timed_out).length + DATA.sentences.filter((s) => s.part === 'B' && s.timed_out).length;
+    shown = Math.round(Math.max(31, Math.min(real, CONFIG.stress.fakeScoreMax) - 3 * slow));
+  }
+  // Same score bar as the old version: red fill = you, black mark = average.
+  return `<span class="score">Your score <strong>${shown === null ? '--' : `${shown}%`}</strong>
+    <span class="score-track"><span class="score-fill" style="width:${shown || 0}%;display:block"></span>
+    <span class="score-mark" style="left:${avg}%"></span></span>Average ${avg}%</span>`;
 }
 
 // Time limits for Part B, from this person's own Part A speed.
@@ -348,7 +354,7 @@ async function runPart(part, stories) {
       DATA.sentences.push(row);
       if (r.type === 'timeout') {
         if (CONFIG.stress.sounds) Sound.buzz();
-        setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: `<b class="bad">Too slow!</b> · ${rightText()}` });
+        setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: `<span class="flag">Too slow!</span>${rightText()}` });
       }
     }
 
@@ -379,10 +385,10 @@ async function runPart(part, stories) {
     Tracker.setContext({ phase: 'feedback', part, story_id: story.id, sentence_n: '' });
     let feedback = '';
     if (stressed) {
-      feedback = ans.timed_out ? '<b class="bad">Too slow!</b>' : ans.correct ? 'Correct, but slower than most people.' : '<b class="bad">Wrong.</b>';
+      feedback = ans.timed_out ? '<span class="flag">Too slow!</span>' : ans.correct ? '<span class="flag">Correct, but slower than most people.</span>' : '<span class="flag">Wrong.</span>';
       if ((ans.timed_out || !ans.correct) && CONFIG.stress.sounds) Sound.buzz();
     }
-    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: [feedback, rightText()].filter(Boolean).join(' · ') });
+    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: feedback + rightText() });
     show('<div class="sentence-wrap"><p class="next">Next story…</p></div>');
     await pause(1000);
   }
@@ -502,10 +508,18 @@ async function main() {
     // Split the stories into Part A and Part B, mixed differently for each person,
     // so the two parts are equally hard on average.
     const rand = seededRandom(DATA.participant.id);
-    const mixed = shuffle(STORIES, rand);
-    const n = Math.min(CONFIG.storiesPerPart, Math.floor(mixed.length / 2));
-    const storiesA = mixed.slice(0, n);
-    const storiesB = mixed.slice(n, 2 * n);
+    const lists = { easy: STORIES, hard: HARD_STORIES };
+    const n = CONFIG.storiesPerPart;
+    let storiesA; let storiesB;
+    if (CONFIG.partAStories === CONFIG.partBStories) {
+      const mixed = shuffle(lists[CONFIG.partAStories], rand);
+      const half = Math.min(n, Math.floor(mixed.length / 2));
+      storiesA = mixed.slice(0, half);
+      storiesB = mixed.slice(half, 2 * half);
+    } else {
+      storiesA = shuffle(lists[CONFIG.partAStories], rand).slice(0, n);
+      storiesB = shuffle(lists[CONFIG.partBStories], rand).slice(0, n);
+    }
     DATA.story_order = { A: storiesA.map((s) => s.id), B: storiesB.map((s) => s.id) };
 
     await stepCamera();
