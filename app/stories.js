@@ -21,6 +21,7 @@ const PRACTICE_STORIES = [
   },
 ];
 
+// EASY stories (short, simple words).
 const STORIES = [
   {
     id: 's01',
@@ -220,6 +221,210 @@ const STORIES = [
       'He took out his phone and opened the map.',
     ],
     options: ['He used the map to find his way.', 'He used the map to cook food.', 'He threw the phone away.'],
+    answer: 0,
+  },
+];
+// HARDER stories (TOEFL-like words, longer sentences, and 3 answers that all
+// sound possible at first). Only one answer fits ALL 3 sentences.
+const HARD_STORIES = [
+  {
+    id: 'h01',
+    sentences: [
+      'The archaeologist carefully brushed the soil away from the fragile pottery.',
+      'Its surface showed symbols that matched an ancient trade language.',
+      'Yet similar pieces had never been found this far from the coast.',
+    ],
+    options: ['She suspected merchants had once traveled inland to this site.', 'She decided the pottery had been made very recently.', 'She concluded the symbols were simply decoration.'],
+    answer: 0,
+  },
+  {
+    id: 'h02',
+    sentences: [
+      'The new medication lowered blood pressure in nearly every trial patient.',
+      'However, several participants reported severe dizziness each morning.',
+      'Regulators therefore requested an additional study before approval.',
+    ],
+    options: ['The company had to examine the side effects more closely.', 'The drug was sold in pharmacies the next week.', 'The patients stopped having high blood pressure forever.'],
+    answer: 0,
+  },
+  {
+    id: 'h03',
+    sentences: [
+      'For decades, the river supplied water to farms throughout the valley.',
+      'Recently, a dam was constructed far upstream to generate electricity.',
+      'This summer, farmers noticed their wells were unusually shallow.',
+    ],
+    options: ['Less water was reaching the valley because of the dam.', 'Heavy rain had flooded the farms that summer.', 'The farmers had moved their fields closer to the river.'],
+    answer: 0,
+  },
+  {
+    id: 'h04',
+    sentences: [
+      'The economist predicted that lower interest rates would boost spending.',
+      'Instead, many families saved their money because they feared job losses.',
+      'As a result, store sales remained weak for the entire year.',
+    ],
+    options: ['People were too worried about the future to spend.', 'The lower interest rates made shopping much more popular.', 'Stores raised their prices because demand was so strong.'],
+    answer: 0,
+  },
+  {
+    id: 'h05',
+    sentences: [
+      'Bees usually visit flowers that reflect ultraviolet light.',
+      'Scientists painted some petals with a coating that blocks this light.',
+      'Over the following week, they counted the visits to each flower.',
+    ],
+    options: ['The painted flowers received fewer visits from bees.', 'The bees visited only the painted flowers.', 'The flowers grew much taller than usual.'],
+    answer: 0,
+  },
+  {
+    id: 'h06',
+    sentences: [
+      'The ancient city had survived wars, droughts and several earthquakes.',
+      'Its decline began only after traders discovered a faster sea route.',
+      'Within a century, most merchants had abandoned its busy markets.',
+    ],
+    options: ['The city lost importance because trade moved elsewhere.', 'A sudden earthquake destroyed the whole city overnight.', 'The merchants returned because the city became richer.'],
+    answer: 0,
+  },
+  {
+    id: 'h07',
+    sentences: [
+      'The engineer noticed tiny cracks spreading along the old bridge.',
+      'Each winter, water entered the cracks, froze and then expanded.',
+      'She recommended closing the bridge before the coldest months arrived.',
+    ],
+    options: ['She feared the ice would make the damage much worse.', 'She wanted to build a swimming area under the bridge.', 'She believed cold weather would repair the cracks.'],
+    answer: 0,
+  },
+  {
+    id: 'h08',
+    sentences: [
+      'Students who slept fewer than six hours recalled fewer vocabulary words.',
+      'Those who studied in the evening and then slept well recalled the most.',
+      'The researchers tested both groups again one week later.',
+    ],
+    options: ['The well-rested group still remembered more words.', 'Both groups had forgotten every single word.', 'The tired group suddenly remembered the most words.'],
+    answer: 0,
+  },
+  {
+    id: 'h09',
+    sentences: [
+      'The island had no native mammals except a few species of bats.',
+      'Sailors later introduced rats, which quickly multiplied in the forests.',
+      'Soon, the number of ground-nesting birds declined dramatically.',
+    ],
+    options: ['The rats were probably eating the birds’ eggs.', 'The bats had started building nests on the ground.', 'The birds had moved to the island from other places.'],
+    answer: 0,
+  },
+  {
+    id: 'h10',
+    sentences: [
+      'The startup offered its software free of charge for the first year.',
+      'Thousands of companies signed up and built their workflows around it.',
+      'In the second year, the startup introduced a monthly subscription fee.',
+    ],
+    options: ['Most companies paid because switching would be difficult.', 'The companies had never actually used the software.', 'The startup gave every customer a refund for the first year.'],
+    answer: 0,
+  },
+  {
+    id: 'h11',
+    sentences: [
+      'The painting was believed to be a masterpiece from the sixteenth century.',
+      'A chemical analysis, however, revealed a pigment invented in 1850.',
+      'The museum quietly removed the label that named the famous artist.',
+    ],
+    options: ['The painting was likely a later copy or forgery.', 'The artist had lived for more than three hundred years.', 'The museum decided the painting was worth much more.'],
+    answer: 0,
+  },
+  {
+    id: 'h12',
+    sentences: [
+      'The glacier had been shrinking slowly for most of the last century.',
+      'In the past decade, warmer summers greatly accelerated its melting.',
+      'Villages downstream now face floods in spring and shortages in autumn.',
+    ],
+    options: ['The melting glacier has made the water supply less stable.', 'The glacier has grown and blocked the river completely.', 'The villages now have the same amount of water all year.'],
+    answer: 0,
+  },
+  {
+    id: 'h13',
+    sentences: [
+      'The candidate led every opinion poll by a comfortable margin.',
+      'On election day, a severe storm kept many young voters at home.',
+      'Most of her supporters, according to surveys, were under thirty.',
+    ],
+    options: ['Her victory became much less certain than the polls suggested.', 'The storm guaranteed that she would win easily.', 'Older voters stayed home because of the storm.'],
+    answer: 0,
+  },
+  {
+    id: 'h14',
+    sentences: [
+      'Octopuses can change color within a fraction of a second.',
+      'Surprisingly, their eyes contain only one type of light receptor.',
+      'Biologists therefore wondered how they match colors so accurately.',
+    ],
+    options: ['The animals might sense color in a way not yet understood.', 'Octopuses never change color in the wild.', 'Biologists proved that octopuses see exactly like humans.'],
+    answer: 0,
+  },
+  {
+    id: 'h15',
+    sentences: [
+      'The factory replaced half of its workers with automated machines.',
+      'Production increased, but the machines required expert maintenance.',
+      'The company soon advertised for technicians with advanced training.',
+    ],
+    options: ['Automation created a need for workers with different skills.', 'The factory no longer needed any employees at all.', 'The machines repaired themselves without any help.'],
+    answer: 0,
+  },
+  {
+    id: 'h16',
+    sentences: [
+      'Early sailors navigated mainly by observing the positions of stars.',
+      'On cloudy nights, they often relied on the direction of ocean swells.',
+      'The invention of the magnetic compass reduced this uncertainty.',
+    ],
+    options: ['Sailors could find direction even when the sky was hidden.', 'Sailors stopped traveling at night after the compass appeared.', 'The compass made the stars easier to see.'],
+    answer: 0,
+  },
+  {
+    id: 'h17',
+    sentences: [
+      'The language was spoken by only a few hundred elderly villagers.',
+      'A linguist recorded their stories and created the first dictionary.',
+      'Ten years later, the local school began offering lessons in it.',
+    ],
+    options: ['Younger people had a chance to learn the language.', 'The language disappeared before the dictionary was finished.', 'The villagers stopped telling their traditional stories.'],
+    answer: 0,
+  },
+  {
+    id: 'h18',
+    sentences: [
+      'The city planted thousands of trees along its busiest streets.',
+      'Summer temperatures in those areas fell by almost three degrees.',
+      'Hospitals reported a noticeable change during the next heat wave.',
+    ],
+    options: ['Fewer people were treated for heat-related illness.', 'Many more people became sick from the cold.', 'The trees caused the heat wave to become stronger.'],
+    answer: 0,
+  },
+  {
+    id: 'h19',
+    sentences: [
+      'The telescope detected a regular dimming in a distant star’s light.',
+      'The dimming repeated precisely every eleven days.',
+      'Astronomers proposed that an object was passing in front of the star.',
+    ],
+    options: ['A planet was probably orbiting the star.', 'The star had exploded and completely disappeared.', 'The telescope had been pointed at the wrong sky.'],
+    answer: 0,
+  },
+  {
+    id: 'h20',
+    sentences: [
+      'The author’s first novel was rejected by eleven different publishers.',
+      'She revised it for two years, cutting nearly half of the chapters.',
+      'The twelfth publisher accepted it and printed a small first edition.',
+    ],
+    options: ['Her careful revisions likely improved the book.', 'She gave up writing after the first rejection.', 'The publishers asked her to make the book twice as long.'],
     answer: 0,
   },
 ];
