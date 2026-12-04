@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading Study</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="topbar" hidden><span class="tb-left"></span><span class="tb-right"></span></div>
+  <div id="countdown" hidden></div>
+  <main id="screen"></main>
+  <button id="stop" type="button" hidden>End session</button>
+  <div id="demo-tag" hidden>DEMO</div>
+  <!-- Order matters: settings, stories, tracker, then the study steps. -->
+  <script src="config.js"></script>
+  <script src="stories.js"></script>
+  <script src="tracker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
