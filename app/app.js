@@ -1,0 +1,552 @@
+'use strict';
+
+// THE STUDY, STEP BY STEP.
+// main() at the bottom runs every step in order. Each step is one small function.
+//
+//   Welcome + consent -> About you -> Camera check -> Calibration
+//   -> Stress rating 1 -> Practice -> Part A (calm)
+//   -> Stress rating 2 -> Break -> Calibration -> Part B (stress)
+//   -> Stress rating 3 -> Last questions -> Debrief -> Save data
+//
+// Part A and Part B use the same kind of stories. The only difference is the
+// stress in Part B: a countdown bar and a fake score bar (see config.js).
+
+const SHOW_GAZE = URL_PARAMS.has('showgaze');
+const USE_MOUSE = URL_PARAMS.has('mouse');
+const SKIP = URL_PARAMS.has('skip');
+
+const screen = document.getElementById('screen');
+const topbar = document.getElementById('topbar');
+
+// Everything we save, apart from the gaze rows (those are in tracker.js).
+const DATA = {
+  version: CONFIG.version,
+  started_at: new Date().toISOString(),
+  url: location.href,
+  screen: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio },
+  participant: {},
+  ratings: [], // stress 0-10
+  calibrations: [],
+  drift: [],
+  sentences: [], // one row per sentence screen
+  answers: [], // one row per question
+  math: [],
+  events: [],
+  end_questions: {},
+  config: CONFIG,
+};
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+const now = () => Math.round(performance.now() * 10) / 10;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function logEvent(name, extra = {}) { DATA.events.push({ t_ms: now(), event: name, ...extra }); }
+function esc(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
+
+// "End session" can be pressed at any time. It stops the steps and saves.
+let stopRequested = false;
+let wakeUp = null; // the step that is waiting now
+class StopSession extends Error {}
+function checkStop() { if (stopRequested) throw new StopSession(); }
+
+// Wait until one of the given things happens. Returns what happened.
+//   keys: e.g. [' '] for the space bar; clicks: CSS selector of buttons; timeoutMs.
+function waitFor({ keys = [], clicks = null, timeoutMs = 0 } = {}) {
+  checkStop();
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const done = (result) => {
+      document.removeEventListener('keydown', onKey);
+      screen.removeEventListener('click', onClick);
+      if (timer) clearTimeout(timer);
+      wakeUp = null;
+      resolve({ ...result, t_ms: now() });
+    };
+    const onKey = (e) => {
+      if (keys.includes(e.key)) { e.preventDefault(); done({ type: 'key', key: e.key }); }
+    };
+    const onClick = (e) => {
+      const b = clicks && e.target.closest(clicks);
+      if (b && !b.disabled) done({ type: 'click', value: b.dataset.value, el: b });
+      if (e.target.closest('.skip-btn')) done({ type: 'skip' });
+    };
+    document.addEventListener('keydown', onKey);
+    screen.addEventListener('click', onClick);
+    if (timeoutMs > 0) timer = setTimeout(() => done({ type: 'timeout' }), timeoutMs);
+    wakeUp = () => {
+      document.removeEventListener('keydown', onKey);
+      screen.removeEventListener('click', onClick);
+      if (timer) clearTimeout(timer);
+      reject(new StopSession());
+    };
+  });
+}
+// A pause that "End session" can stop.
+async function pause(ms) {
+  checkStop();
+  await Promise.race([wait(ms), new Promise((_, rej) => { wakeUp = () => rej(new StopSession()); })]);
+  wakeUp = null;
+}
+
+const skipButton = () => (SKIP ? '<button class="skip-btn" type="button">Skip (test only)</button>' : '');
+function show(html) { screen.innerHTML = html + skipButton(); screen.scrollTop = 0; }
+
+// Simple page with a title, text and one button.
+async function page(title, html, button = 'Next') {
+  show(`<div class="page"><h1>${title}</h1>${html}<button class="btn" data-value="next">${button}</button></div>`);
+  return waitFor({ clicks: '.btn', keys: [] });
+}
+
+// The thin bar at the top. Same place in Part A and Part B, so the screen looks the same.
+function setTopbar({ left = '', right = '', visible = true } = {}) {
+  topbar.hidden = !visible;
+  topbar.querySelector('.tb-left').textContent = left;
+  topbar.querySelector('.tb-right').innerHTML = right;
+}
+// Countdown bar (Part B). It shrinks from full to empty in ms milliseconds.
+const countdownEl = document.getElementById('countdown');
+function startCountdown(ms) {
+  countdownEl.hidden = false;
+  countdownEl.style.transition = 'none';
+  countdownEl.style.transform = 'scaleX(1)';
+  countdownEl.classList.remove('low');
+  void countdownEl.offsetWidth; // restart the animation
+  countdownEl.style.transition = `transform ${ms}ms linear`;
+  countdownEl.style.transform = 'scaleX(0)';
+  const lowTimer = setTimeout(() => countdownEl.classList.add('low'), Math.max(ms * 0.6, ms - 2000));
+  const tickTimers = [];
+  if (CONFIG.stress.sounds) for (let t = ms - 2000; t < ms; t += 500) if (t > 0) tickTimers.push(setTimeout(() => Sound.tick(), t));
+  return () => { clearTimeout(lowTimer); tickTimers.forEach(clearTimeout); countdownEl.hidden = true; };
+}
+
+// Sounds made in the browser (no sound files needed).
+const Sound = (function () {
+  let ctx = null;
+  function beep(freq, ms, type = 'square', volume = 0.08) {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type; o.frequency.value = freq; g.gain.value = volume;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + ms / 1000);
+    } catch (e) { /* no sound */ }
+  }
+  return { buzz: () => beep(140, 300), tick: () => beep(1000, 25, 'sine', 0.05) };
+})();
+
+// Mix the order of a list (Fisher-Yates), with a seed so it can be repeated.
+function seededRandom(seedText) {
+  let h = 2166136261;
+  for (const ch of String(seedText)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+function shuffle(list, rand) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const median = (v) => { const s = v.filter(Number.isFinite).sort((a, b) => a - b); if (!s.length) return NaN; const m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// ---------------------------------------------------------------------------
+// Steps
+// ---------------------------------------------------------------------------
+async function stepWelcome() {
+  await page('Reading study', `
+    <p>Thank you for helping with our class project.</p>
+    <p>You will read short stories, one sentence at a time. After each story, you answer one question.</p>
+    <p>The webcam follows where your eyes look on the screen. <b>The video is not saved and does not leave this computer.</b>
+       We only save numbers: where you looked, how open your eyes were, and your answers.</p>
+    <p>It takes about 20 minutes. You can stop at any time with the <b>End session</b> button.</p>
+    <p class="note">Consent text: replace this paragraph with your class consent text.</p>`, 'I agree, start');
+}
+
+async function stepAboutYou() {
+  show(`<div class="page"><h1>About you</h1>
+    <label>Participant ID (the researcher gives you this)<input id="pid" autocomplete="off" placeholder="P01"></label>
+    <p>Do you have ADHD?</p>
+    <div class="choices" id="adhd">
+      <button data-value="diagnosed" class="choice">Yes, diagnosed</button>
+      <button data-value="not_diagnosed" class="choice">I think so, not diagnosed</button>
+      <button data-value="no" class="choice">No</button></div>
+    <p>Are you wearing glasses now?</p>
+    <div class="choices" id="glasses">
+      <button data-value="yes" class="choice">Yes</button>
+      <button data-value="no" class="choice">No</button></div>
+    <p class="error" id="err"></p>
+    <button class="btn" id="go">Next</button></div>`);
+  const picked = {};
+  screen.querySelectorAll('.choices').forEach((group) => group.addEventListener('click', (e) => {
+    const b = e.target.closest('.choice'); if (!b) return;
+    group.querySelectorAll('.choice').forEach((x) => x.classList.toggle('selected', x === b));
+    picked[group.id] = b.dataset.value;
+  }));
+  for (;;) {
+    const r = await waitFor({ clicks: '#go' });
+    const pid = (document.getElementById('pid').value || '').trim().replace(/[^\w-]/g, '');
+    if (r.type === 'skip' || (pid && picked.adhd && picked.glasses)) {
+      DATA.participant = { id: pid || 'TEST', adhd: picked.adhd || '', glasses: picked.glasses || '' };
+      return;
+    }
+    document.getElementById('err').textContent = 'Please write your ID and answer both questions.';
+  }
+}
+
+async function stepCamera() {
+  show(`<div class="page"><h1>Camera check</h1><p>Starting the eye tracker. Please allow the camera.</p>
+    <p class="note">This can take up to 30 seconds the first time.</p></div>`);
+  try {
+    await Tracker.start({ useMouse: USE_MOUSE, showDot: SHOW_GAZE });
+  } catch (error) {
+    logEvent('tracker_failed', { error: String(error.message || error) });
+    show(`<div class="page"><h1>The eye tracker did not start</h1><p>${esc(error.message || error)}</p>
+      <p>Please check the internet and the camera, then reload the page.</p></div>`);
+    await waitFor({}); // stays here
+  }
+  Tracker.setLogging(true);
+  logEvent('tracker_started', Tracker.info());
+  Tracker.showCamera(true);
+  await page('Camera check', `
+    <ul class="tips">
+      <li>Sit about one arm away from the screen.</li>
+      <li>Your face should be inside the box, and the box should be <b>green</b>.</li>
+      <li>Light should be in front of you, not behind you.</li>
+      <li>Try to keep your head still from now on.</li>
+    </ul>`, 'My face is in the box');
+  Tracker.showCamera(false);
+}
+
+// Calibration: look at dots. The tracker learns from the 9 dots, then 4 test
+// dots measure how far off it is (in pixels).
+async function stepCalibration(name) {
+  Tracker.setContext({ phase: `calibration_${name}`, part: '', story_id: '', sentence_n: '' });
+  setTopbar({ visible: false });
+  await page('Look at the dots', `<p>A dot will move around the screen. <b>Look at the middle of each dot</b> until it moves.</p>
+    <p>Keep your head still. You don't need to click.</p>`, 'Start');
+  Tracker.resetCalibration();
+  const W = window.innerWidth; const H = window.innerHeight;
+  const runDot = async ([px, py], train) => {
+    const x = (px / 100) * W; const y = (py / 100) * H;
+    show(`<div class="dot" style="left:${x}px;top:${y}px"></div>`);
+    await pause(CONFIG.dotSettleMs);
+    Tracker.startDot(x, y, { train });
+    await pause(CONFIG.dotMs - CONFIG.dotSettleMs);
+    return { target: [x, y], samples: Tracker.stopDot() };
+  };
+  for (const d of CONFIG.calibrationDots) await runDot(d, true);
+  const tests = [];
+  for (const d of CONFIG.testDots) tests.push(await runDot(d, false));
+  const errors = tests.map((t) => {
+    if (t.samples.length < 3) return NaN;
+    const c = Tracker.centre(t.samples);
+    return Math.hypot(c[0] - t.target[0], c[1] - t.target[1]);
+  });
+  const errorPx = Math.round(median(errors));
+  const result = { name, t_ms: now(), error_px: Number.isFinite(errorPx) ? errorPx : null, errors_px: errors.map(Math.round), points: tests.map((t) => t.samples.length) };
+  DATA.calibrations.push(result);
+  logEvent('calibration_done', result);
+  const quality = !Number.isFinite(errorPx) ? 'no data' : errorPx < 150 ? 'good' : errorPx < 250 ? 'OK' : 'poor';
+  show(`<div class="page"><h1>Calibration done</h1>
+    <p>Quality: <b>${quality}</b> (error about ${Number.isFinite(errorPx) ? errorPx : '?'} pixels).</p>
+    ${quality === 'poor' || quality === 'no data' ? '<p>Tip: check the light and keep your head still, then try again.</p>' : ''}
+    <div class="row"><button class="btn secondary" data-value="again">Calibrate again</button>
+    <button class="btn" data-value="next">Continue</button></div></div>`);
+  const r = await waitFor({ clicks: '.btn' });
+  if (r.value === 'again') return stepCalibration(name);
+}
+
+async function stepStressRating(when) {
+  Tracker.setContext({ phase: `rating_${when}`, part: '', story_id: '', sentence_n: '' });
+  setTopbar({ visible: false });
+  const buttons = Array.from({ length: 11 }, (_, i) => `<button class="scale-btn" data-value="${i}">${i}</button>`).join('');
+  show(`<div class="page"><h1>How stressed do you feel right now?</h1>
+    <div class="scale">${buttons}</div>
+    <div class="scale-labels"><span>0 = not at all</span><span>10 = extremely</span></div></div>`);
+  const r = await waitFor({ clicks: '.scale-btn' });
+  DATA.ratings.push({ when, stress: r.value === undefined ? null : Number(r.value), t_ms: r.t_ms });
+}
+
+// Place the sentence on one line, as big as possible.
+function fitSentence(el) {
+  let size = CONFIG.fontMaxPx;
+  el.style.fontSize = `${size}px`;
+  const maxW = window.innerWidth * CONFIG.lineWidthFraction;
+  while (el.scrollWidth > maxW && size > CONFIG.fontMinPx) { size -= 2; el.style.fontSize = `${size}px`; }
+  return size;
+}
+
+// One drift dot in the middle of the screen before each story.
+async function driftCheck(part, story) {
+  const x = window.innerWidth / 2; const y = window.innerHeight / 2;
+  show(`<div class="dot" style="left:${x}px;top:${y}px"></div>`);
+  Tracker.setContext({ phase: 'drift', part, story_id: story.id, sentence_n: '' });
+  await pause(500);
+  Tracker.startDot(x, y);
+  await pause(CONFIG.driftDotMs - 500);
+  const result = Tracker.applyDrift(Tracker.stopDot(), [x, y], CONFIG.driftMaxPx);
+  DATA.drift.push({ part, story_id: story.id, t_ms: now(), ...result });
+}
+
+// Fake score: never above fakeScoreMax, so the person always looks below average.
+function fakeScoreText(partAnswers) {
+  if (!partAnswers.length) return `Your score: -- · Average: ${CONFIG.stress.averageScore}%`;
+  const real = (100 * partAnswers.filter((a) => a.correct).length) / partAnswers.length;
+  const slow = partAnswers.filter((a) => a.timed_out).length + DATA.sentences.filter((s) => s.part === 'B' && s.timed_out).length;
+  const shown = Math.max(31, Math.min(real, CONFIG.stress.fakeScoreMax) - 3 * slow);
+  return `Your score: <b class="bad">${Math.round(shown)}%</b> · Average: ${CONFIG.stress.averageScore}%`;
+}
+
+// Time limits for Part B, from this person's own Part A speed.
+function partBLimits() {
+  const s = CONFIG.stress;
+  const a = DATA.sentences.filter((x) => x.part === 'A' && !x.skipped);
+  const q = DATA.answers.filter((x) => x.part === 'A' && !x.skipped);
+  const msPerChar = median(a.map((x) => x.duration_ms / x.chars));
+  const qMs = median(q.map((x) => x.rt_ms));
+  return {
+    msPerChar: Number.isFinite(msPerChar) ? msPerChar : s.fallbackMsPerChar,
+    questionMs: Math.max(s.questionMinMs, s.countdownFraction * (Number.isFinite(qMs) ? qMs : s.fallbackQuestionMs)),
+  };
+}
+
+// One part (practice, A or B): a list of stories.
+async function runPart(part, stories) {
+  const stressed = part === 'B';
+  const limits = stressed && CONFIG.stress.countdown ? partBLimits() : null;
+  if (limits) logEvent('part_B_limits', limits);
+  const partAnswers = [];
+  const label = part === 'practice' ? 'Practice' : `Part ${part}`;
+  const rightText = () => (stressed && CONFIG.stress.fakeScore ? fakeScoreText(partAnswers) : '');
+  logEvent('part_start', { part });
+
+  for (let i = 0; i < stories.length; i++) {
+    const story = stories[i];
+    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: rightText() });
+    await driftCheck(part, story);
+
+    // The 3 sentences, one screen each.
+    for (let n = 0; n < story.sentences.length; n++) {
+      const text = story.sentences[n];
+      show(`<div class="sentence-wrap"><p class="sentence" id="sentence">${esc(text)}</p></div>
+            <p class="hint">Press <kbd>Space</kbd> for the next sentence</p>`);
+      const el = document.getElementById('sentence');
+      const fontPx = fitSentence(el);
+      const box = el.getBoundingClientRect(); // area of interest (AOI) for the analysis
+      const limitMs = limits ? Math.max(CONFIG.stress.sentenceMinMs, CONFIG.stress.countdownFraction * limits.msPerChar * text.length) : 0;
+      Tracker.setContext({ phase: 'sentence', part, story_id: story.id, sentence_n: n + 1 });
+      const t0 = now();
+      const stopBar = limitMs ? startCountdown(limitMs) : null;
+      const r = await waitFor({ keys: [' '], timeoutMs: limitMs });
+      if (stopBar) stopBar();
+      const row = {
+        participant: DATA.participant.id, part, story_id: story.id, sentence_n: n + 1, text, chars: text.length,
+        t_start_ms: t0, t_end_ms: r.t_ms, duration_ms: Math.round(r.t_ms - t0), time_limit_ms: Math.round(limitMs),
+        timed_out: r.type === 'timeout' ? 1 : 0, skipped: r.type === 'skip' ? 1 : 0, font_px: fontPx,
+        box_left: Math.round(box.left), box_top: Math.round(box.top), box_right: Math.round(box.right), box_bottom: Math.round(box.bottom),
+      };
+      DATA.sentences.push(row);
+      if (r.type === 'timeout') {
+        if (CONFIG.stress.sounds) Sound.buzz();
+        setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: `<b class="bad">Too slow!</b> · ${rightText()}` });
+      }
+    }
+
+    // The question. The 3 answers are in a random order, in 3 big boxes.
+    const rand = seededRandom(`${DATA.participant.id}-${story.id}`);
+    const order = shuffle([0, 1, 2], rand);
+    show(`<div class="question"><h2>What happens next?</h2><div class="options">
+      ${order.map((k, pos) => `<button class="option" data-value="${k}" data-pos="${pos}">${esc(story.options[k])}</button>`).join('')}
+      </div></div>`);
+    const boxes = [...screen.querySelectorAll('.option')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; });
+    Tracker.setContext({ phase: 'question', part, story_id: story.id, sentence_n: '' });
+    const q0 = now();
+    const qLimit = limits ? limits.questionMs : 0;
+    const stopBar = qLimit ? startCountdown(qLimit) : null;
+    const r = await waitFor({ clicks: '.option', timeoutMs: qLimit });
+    if (stopBar) stopBar();
+    const chosen = r.type === 'click' ? Number(r.value) : null;
+    const ans = {
+      participant: DATA.participant.id, part, story_id: story.id, chosen, correct: chosen === story.answer ? 1 : 0,
+      correct_pos: order.indexOf(story.answer), chosen_pos: r.el ? Number(r.el.dataset.pos) : '',
+      rt_ms: Math.round(r.t_ms - q0), time_limit_ms: Math.round(qLimit), timed_out: r.type === 'timeout' ? 1 : 0, skipped: r.type === 'skip' ? 1 : 0,
+      option_boxes: JSON.stringify(boxes),
+    };
+    DATA.answers.push(ans);
+    partAnswers.push(ans);
+
+    // 1 second between stories. In Part B the top bar shows feedback.
+    Tracker.setContext({ phase: 'feedback', part, story_id: story.id, sentence_n: '' });
+    let feedback = '';
+    if (stressed) {
+      feedback = ans.timed_out ? '<b class="bad">Too slow!</b>' : ans.correct ? 'Correct, but slower than most people.' : '<b class="bad">Wrong.</b>';
+      if ((ans.timed_out || !ans.correct) && CONFIG.stress.sounds) Sound.buzz();
+    }
+    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: [feedback, rightText()].filter(Boolean).join(' · ') });
+    show('<div class="sentence-wrap"><p class="next">Next story…</p></div>');
+    await pause(1000);
+  }
+  logEvent('part_end', { part });
+}
+
+// Mental math (Trier / MIST style). Only if CONFIG.stress.math is true.
+async function stepMath() {
+  const s = CONFIG.stress;
+  Tracker.setContext({ phase: 'math', part: 'B', story_id: '', sentence_n: '' });
+  setTopbar({ left: 'Math task', right: 'Most students reach 12 in a row' });
+  await page('Math task', `<p>Start at <b>${s.mathStart}</b>. Take away <b>${s.mathStep}</b> again and again.</p>
+    <p>Type each answer and press <kbd>Enter</kbd>. Be fast. If you are wrong, you start again from ${s.mathStart}.</p>`, 'Start');
+  const end = now() + s.mathMs;
+  let current = s.mathStart; let limit = s.mathFirstLimitMs; let streak = 0; let message = '';
+  while (now() < end) {
+    show(`<div class="page center"><p class="math-msg">${message}</p><p class="big">${current} − ${s.mathStep} = ?</p>
+      <input id="math" class="math-input" inputmode="numeric" autocomplete="off"><p>Correct in a row: ${streak}</p></div>`);
+    const input = document.getElementById('math'); input.focus();
+    const t0 = now();
+    const stopBar = startCountdown(limit);
+    const r = await waitFor({ keys: ['Enter'], timeoutMs: Math.min(limit, Math.max(1, end - now())) });
+    stopBar();
+    const typed = input.value.trim();
+    const right = r.type !== 'timeout' && Number(typed) === current - s.mathStep;
+    DATA.math.push({ t_ms: t0, from: current, typed, correct: right ? 1 : 0, timed_out: r.type === 'timeout' ? 1 : 0, limit_ms: limit, rt_ms: Math.round(r.t_ms - t0) });
+    if (r.type === 'skip') break;
+    if (right) { current -= s.mathStep; streak++; limit = Math.max(s.mathMinLimitMs, limit - 400); message = ''; }
+    else { if (s.sounds) Sound.buzz(); current = s.mathStart; streak = 0; message = `<b class="bad">${r.type === 'timeout' ? 'Too slow.' : 'Wrong.'} Start again from ${s.mathStart}.</b>`; }
+  }
+}
+
+async function stepEndQuestions() {
+  Tracker.setContext({ phase: 'end_questions', part: '', story_id: '', sentence_n: '' });
+  setTopbar({ visible: false });
+  show(`<div class="page"><h1>Last question</h1><p>In Part B, did you believe the score bar was real?</p>
+    <div class="choices"><button class="choice" data-value="yes">Yes</button><button class="choice" data-value="not_sure">Not sure</button>
+    <button class="choice" data-value="no">No</button></div></div>`);
+  const r = await waitFor({ clicks: '.choice' });
+  DATA.end_questions.believed_score = r.value || '';
+}
+
+// ---------------------------------------------------------------------------
+// Saving: 4 files are downloaded to the computer.
+// ---------------------------------------------------------------------------
+function toCsv(rows) {
+  if (!rows.length) return '';
+  const cols = Object.keys(rows[0]);
+  const cell = (v) => (/[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : (v ?? ''));
+  return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
+}
+function download(name, text, type = 'text/csv') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function files() {
+  const id = DATA.participant.id || 'NOID';
+  DATA.ended_at = new Date().toISOString();
+  DATA.tracker = Tracker.info();
+  return [
+    [`${id}_gaze.csv`, Tracker.csv(), 'text/csv'],
+    [`${id}_sentences.csv`, toCsv(DATA.sentences), 'text/csv'],
+    [`${id}_answers.csv`, toCsv(DATA.answers), 'text/csv'],
+    [`${id}_session.json`, JSON.stringify(DATA, null, 1), 'application/json'],
+  ];
+}
+async function saveAll() {
+  for (const [name, text, type] of files()) { download(name, text, type); await wait(400); }
+}
+
+async function stepDebrief(stoppedEarly) {
+  Tracker.stop();
+  setTopbar({ visible: false });
+  countdownEl.hidden = true;
+  stopButton.hidden = true;
+  logEvent('session_end', { stopped_early: stoppedEarly });
+  DATA.stopped_early = stoppedEarly;
+  const usedFake = CONFIG.stress.fakeScore;
+  screen.innerHTML = `<div class="page"><h1>Thank you!</h1>
+    ${usedFake ? `<p><b>Important:</b> the score in Part B was <b>not real</b>. Everyone saw a score below average, on purpose.
+      We wanted to see how reading changes under stress. Your real reading was fine.</p>` : ''}
+    ${CONFIG.stress.countdown ? '<p>In Part B, the time limits were also set to be a little too short, on purpose.</p>' : ''}
+    <p>Please don't tell other people about this before they take part.</p>
+    <p class="note">For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.</p>
+    <button class="btn" id="again">Download the files again</button></div>`;
+  document.getElementById('again').onclick = () => saveAll();
+  await saveAll();
+}
+
+// ---------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------
+const stopButton = document.getElementById('stop');
+stopButton.addEventListener('click', () => {
+  if (!confirmStop()) return;
+  stopRequested = true;
+  if (wakeUp) wakeUp();
+});
+function confirmStop() {
+  if (stopButton.dataset.armed) return true;
+  stopButton.dataset.armed = '1';
+  stopButton.textContent = 'Click again to end';
+  setTimeout(() => { delete stopButton.dataset.armed; stopButton.textContent = 'End session'; }, 3000);
+  return false;
+}
+
+async function main() {
+  if (DEMO) document.getElementById('demo-tag').hidden = false;
+  try {
+    await stepWelcome();
+    stopButton.hidden = false;
+    await stepAboutYou();
+    logEvent('participant', DATA.participant);
+
+    // Split the stories into Part A and Part B, mixed differently for each person,
+    // so the two parts are equally hard on average.
+    const rand = seededRandom(DATA.participant.id);
+    const mixed = shuffle(STORIES, rand);
+    const n = Math.min(CONFIG.storiesPerPart, Math.floor(mixed.length / 2));
+    const storiesA = mixed.slice(0, n);
+    const storiesB = mixed.slice(n, 2 * n);
+    DATA.story_order = { A: storiesA.map((s) => s.id), B: storiesB.map((s) => s.id) };
+
+    await stepCamera();
+    await stepCalibration('1');
+    await stepStressRating('start');
+
+    await page('How it works', `<p>You will read short stories. You see <b>one sentence at a time</b>.</p>
+      <p>Read each sentence, then press <kbd>Space</kbd> for the next one.</p>
+      <p>After 3 sentences, choose what happens next.</p>
+      <p>Before each story, look at the dot in the middle.</p>`, 'Try a practice story');
+    await runPart('practice', PRACTICE_STORIES.slice(0, CONFIG.practiceStories));
+
+    setTopbar({ visible: false });
+    await page('Part A', '<p>Now the real stories start. Take your time and read normally.</p>', 'Start Part A');
+    await runPart('A', storiesA);
+    await stepStressRating('after_A');
+
+    setTopbar({ visible: false });
+    Tracker.setContext({ phase: 'break', part: '', story_id: '', sentence_n: '' });
+    show(`<div class="page center"><h1>Short break</h1><p>Relax for a moment. Look away from the screen if you like.</p></div>`);
+    await pause(CONFIG.breakAfterPartAMs);
+    await stepCalibration('2');
+
+    const s = CONFIG.stress;
+    let intro = '<p>In Part B, you read more stories in the same way.</p>';
+    if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time. When it ends, the next sentence comes.</p>';
+    if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
+    if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';
+    await page('Part B', intro, 'Start Part B');
+    if (s.math) await stepMath();
+    await runPart('B', storiesB);
+    await stepStressRating('after_B');
+    await stepEndQuestions();
+    await stepDebrief(false);
+  } catch (error) {
+    if (!(error instanceof StopSession)) {
+      console.error(error);
+      logEvent('error', { message: String(error && error.message || error) });
+    }
+    await stepDebrief(true);
+  }
+}
+
+main();

@@ -1,276 +1,137 @@
-"""Eye features for stress detection, from the files the reading study saves.
-
-For each participant folder it finds gaze.csv, events.csv, probes.csv and
-session.json (with or without a "<ID>_" prefix), and gazecloud.csv if
-GazeRecorder did the gaze points. Then gaze features (fixations, saccades,
-spread, off screen) use GazeRecorder's points; blink and head features always
-use MediaPipe (gaze.csv). keeps only task time
-(reading and question pages, without probes, feedback screens, drift dots or
-calibration), cuts it into windows, and computes features per window.
-
-Run:  python features.py DATA_DIR --out windows.csv
-DATA_DIR holds one folder per participant.
 """
-import argparse
-import glob
+STEP 1: Turn the raw files into one table of features.
+
+One row = one sentence that a person read.
+Columns = numbers that describe the eyes during that sentence (the "features"),
+plus the label: stress = 0 (Part A, calm) or 1 (Part B, stress).
+
+Use:
+    python features.py my_data
+This reads every  P??_gaze.csv / P??_sentences.csv / P??_session.json  in my_data
+and writes  my_data/features.csv
+
+Ideas from Hutt et al. (2023): webcam gaze is not exact, so we use simple,
+"coarse" features: how many gaze points, how spread out they are, and how much
+time the gaze is on the sentence (with a big margin around it).
+"""
 import json
-import os
+import sys
+import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-WINDOW_S = 20          # length of one window, in seconds of task time (blocks are
-                       # only about 5 minutes, so short windows give enough examples)
-MIN_VALID = 0.5        # leave out windows where under half the frames have a face
-FIX_DISPERSION = 0.07  # fixation: gaze stays inside this share of the screen width
-FIX_MIN_MS = 150       # fixation: at least this long
-BLINK_REL = 0.65       # blink: eye openness below 65% of the person's usual openness
-BLINK_SCORE = 0.5      # or MediaPipe blink score above this
-BLINK_MAX_MS = 600     # longer closures are not counted as blinks
-
-# Raw signals kept for the foundation model (resampled to a fixed length).
-SIGNALS = ["open", "gaze_sx", "gaze_sy", "yaw", "pitch", "tz"]
+# The sentence area (AOI) is made bigger by these margins, because the tracker is not exact.
+MARGIN_X = 150  # pixels left and right
+MARGIN_Y = 120  # pixels above and below
+# A blink = eye openness below this part of the person's normal openness.
+BLINK_LEVEL = 0.65
 
 
-def find(folder, name):
-    hits = sorted(glob.glob(os.path.join(folder, f"*{name}")))
-    return hits[0] if hits else None
+warnings.filterwarnings("ignore")  # hide noisy library warnings
 
 
-def load_session(folder):
-    gaze = pd.read_csv(find(folder, "gaze.csv"))
-    events = pd.read_csv(find(folder, "events.csv"))
-    probes_path = find(folder, "probes.csv")
-    probes = pd.read_csv(probes_path) if probes_path else pd.DataFrame()
-    screen_w, screen_h = 1440, 900
-    start = events[events["type"] == "session_start"]
-    if len(start):
-        try:
-            w, h = json.loads(start["detail"].iloc[0])["screen"].split("x")
-            screen_w, screen_h = int(w), int(h)
-        except (ValueError, KeyError, TypeError):
-            pass
-    return gaze, events, probes, screen_w, screen_h
+def blink_count(eye_open, normal):
+    """Count how many times the eyes close (a drop below BLINK_LEVEL * normal)."""
+    v = pd.to_numeric(eye_open, errors="coerce").dropna().to_numpy()
+    if len(v) == 0 or not np.isfinite(normal) or normal <= 0:
+        return np.nan
+    closed = v < BLINK_LEVEL * normal
+    # a blink starts where "closed" changes from False to True
+    return int(np.sum(closed[1:] & ~closed[:-1]) + (1 if closed[0] else 0))
 
 
-def load_cloud(folder):
-    """GazeRecorder gaze points (gazecloud.csv), or None. Only valid rows (state 0)."""
-    path = find(folder, "gazecloud.csv")
-    if not path:
-        return None
-    c = pd.read_csv(path)
-    c = c[c["state"] == 0].dropna(subset=["gaze_sx", "gaze_sy"]).sort_values("t_ms")
-    return c if len(c) else None
+def sentence_features(g, s, screen_w, screen_h, normal_eye):
+    """Features for one sentence. g = gaze rows during the sentence, s = the sentence row."""
+    f = {}
+    f["duration_s"] = s["duration_ms"] / 1000
+    f["ms_per_char"] = s["duration_ms"] / max(1, s["chars"])
+    f["n_points"] = len(g)
+    ok = g[g["face"] == 1].dropna(subset=["gx", "gy"])
+    f["face_found"] = len(ok) / len(g) if len(g) else np.nan
+    if len(ok) < 3:
+        return f  # not enough gaze; other features stay empty
+    x = ok["gx"].to_numpy()
+    y = ok["gy"].to_numpy()
+    t = ok["t_ms"].to_numpy()
 
+    # 1) Where is the gaze?
+    on_line = ((x > s["box_left"] - MARGIN_X) & (x < s["box_right"] + MARGIN_X)
+               & (y > s["box_top"] - MARGIN_Y) & (y < s["box_bottom"] + MARGIN_Y))
+    f["on_sentence"] = on_line.mean()  # part of the time the gaze is on the sentence
+    off = (x < 0) | (x > screen_w) | (y < 0) | (y > screen_h)
+    f["off_screen"] = off.mean()  # part of the time the gaze is off the screen
+    centre_y = (s["box_top"] + s["box_bottom"]) / 2
+    f["dist_from_line_y"] = np.median(np.abs(y - centre_y))  # how far above/below the line
 
-def task_segments(events):
-    """(start, end, block) of task time: reading and question pages, minus probes."""
-    ev = events.sort_values("t_ms").reset_index(drop=True)
-    stops = {"feedback_shown", "between_passages", "block_end", "participant_stopped", "session_end"}
-    segs = []
-    for i, row in ev.iterrows():
-        if row["type"] not in ("reading_start", "questions_start"):
-            continue
-        end = None
-        want = "reading_end" if row["type"] == "reading_start" else None
-        for _, nxt in ev.iloc[i + 1:].iterrows():
-            if (want and nxt["type"] == want) or nxt["type"] in stops or nxt["type"] in ("reading_start", "questions_start"):
-                end = nxt["t_ms"]
-                break
-        if end is not None and end > row["t_ms"]:
-            segs.append((row["t_ms"], end, row["block"]))
-    # Cut out probe time.
-    opens = ev[ev["type"] == "probe_open"]["t_ms"].tolist()
-    closes = ev[ev["type"].isin(["probe_close", "probe_skipped"])]["t_ms"].tolist()
-    probes = [(o, min([c for c in closes if c >= o], default=o)) for o in opens]
-    out = []
-    for s, e, b in segs:
-        parts = [(s, e)]
-        for po, pc in probes:
-            new = []
-            for a, z in parts:
-                if pc <= a or po >= z:
-                    new.append((a, z))
-                else:
-                    if po > a:
-                        new.append((a, po))
-                    if pc < z:
-                        new.append((pc, z))
-            parts = new
-        out += [(a, z, b) for a, z in parts if z - a > 500]
-    return out
+    # 2) How does the gaze move?
+    f["dispersion"] = np.sqrt(np.mean((x - x.mean()) ** 2 + (y - y.mean()) ** 2))  # spread
+    f["unique_points"] = len(set(zip((x // 40).astype(int), (y // 40).astype(int))))  # 40 px squares visited
+    f["spread_x"] = np.std(x)
+    f["spread_y"] = np.std(y)
+    # Reading goes left -> right. This is 1 when x grows steadily with time, 0 when random.
+    f["left_to_right"] = np.corrcoef(t, x)[0, 1] if np.std(x) > 0 else 0
+    steps = np.hypot(np.diff(x), np.diff(y))
+    f["jump_size"] = np.median(steps) if len(steps) else np.nan
+    f["big_jumps_per_s"] = np.sum(steps > 300) / max(0.2, f["duration_s"])
 
-
-def blinks(t, openness, score, usual):
-    closed = (openness < BLINK_REL * usual) | (score > BLINK_SCORE)
-    events, start = [], None
-    for i, c in enumerate(closed):
-        if c and start is None:
-            start = i
-        if (not c or i == len(closed) - 1) and start is not None:
-            dur = t[i] - t[start]
-            if 0 < dur <= BLINK_MAX_MS or (dur == 0 and i == start):
-                events.append(max(dur, 33))
-            start = None
-    return events
-
-
-def fixations(t, x, y, disp_px):
-    """I-DT fixation detection. Returns list of (start_ms, dur_ms, cx, cy)."""
-    fix, i, n = [], 0, len(t)
-    while i < n:
-        j = i
-        while j + 1 < n and t[j + 1] - t[i] < FIX_MIN_MS:
-            j += 1
-        if j + 1 >= n:
-            break
-        wx, wy = x[i:j + 1], y[i:j + 1]
-        if (wx.max() - wx.min()) + (wy.max() - wy.min()) <= disp_px:
-            while j + 1 < n:
-                wx, wy = x[i:j + 2], y[i:j + 2]
-                if (wx.max() - wx.min()) + (wy.max() - wy.min()) > disp_px or t[j + 1] - t[j] > 300:
-                    break
-                j += 1
-            fix.append((t[i], t[j] - t[i], x[i:j + 1].mean(), y[i:j + 1].mean()))
-            i = j + 1
-        else:
-            i += 1
-    return fix
-
-
-def resample(t, v, n=512):
-    """Signal on a fixed grid of n points, gaps filled by the nearest value."""
-    ok = ~np.isnan(v)
-    if ok.sum() < 2:
-        return np.zeros(n)
-    grid = np.linspace(t[0], t[-1], n)
-    return np.interp(grid, t[ok], v[ok])
-
-
-def window_features(w, screen_w, screen_h, usual_open, points=None):
-    """w: MediaPipe rows of one window. points: GazeRecorder rows of the same
-    time, or None to use MediaPipe's own gaze columns."""
-    dur_min = (w["t_ms"].iloc[-1] - w["t_ms"].iloc[0]) / 60000 or 1e-9
-    f = {"valid_pct": w["face"].mean()}
-    v = w[w["face"] == 1]
-    if len(v) < 10:
-        return f
-    t = v["t_ms"].to_numpy()
-    op = ((v["r_open"] + v["l_open"]) / 2).to_numpy()
-    sc = v[["blink_left", "blink_right"]].max(axis=1).fillna(0).to_numpy()
-    b = blinks(t, op, sc, usual_open)
-    f["blink_rate"] = len(b) / dur_min
-    f["blink_dur"] = float(np.mean(b)) if b else 0.0
-    open_eyes = op[sc < BLINK_SCORE]
-    f["open_mean"] = float(np.mean(open_eyes)) / usual_open if len(open_eyes) else np.nan
-    f["open_sd"] = float(np.std(open_eyes)) / usual_open if len(open_eyes) else np.nan
-    g = (points if points is not None else v).dropna(subset=["gaze_sx", "gaze_sy"])
-    if len(g) > 10:
-        gt, gx, gy = g["t_ms"].to_numpy(), g["gaze_sx"].to_numpy(), g["gaze_sy"].to_numpy()
-        fx = fixations(gt, gx, gy, FIX_DISPERSION * screen_w)
-        f["fix_rate"] = len(fx) / dur_min
-        f["fix_dur"] = float(np.mean([d for _, d, _, _ in fx])) if fx else 0.0
-        amps = [np.hypot(b2[2] - a[2], b2[3] - a[3]) / screen_w for a, b2 in zip(fx, fx[1:])]
-        f["sacc_rate"] = sum(a > 0.05 for a in amps) / dur_min
-        f["sacc_amp"] = float(np.mean(amps)) if amps else 0.0
-        f["gaze_sd_x"] = float(np.std(gx)) / screen_w
-        f["gaze_sd_y"] = float(np.std(gy)) / screen_w
-        f["gaze_path"] = float(np.sum(np.hypot(np.diff(gx), np.diff(gy)))) / screen_w / (dur_min * 60)
-        f["offscreen_pct"] = float(np.mean((gx < 0) | (gx > screen_w) | (gy < 0) | (gy > screen_h)))
-    yaw, pitch = v["yaw"].to_numpy(), v["pitch"].to_numpy()
-    f["head_yaw_sd"] = float(np.std(yaw))
-    f["head_pitch_sd"] = float(np.std(pitch))
-    dt = np.diff(t) / 1000
-    dt[dt <= 0] = np.nan
-    f["head_speed"] = float(np.nanmean(np.hypot(np.diff(yaw), np.diff(pitch)) / dt))
-    f["head_dist"] = float(np.nanmean(v["head_dist_change"])) if "head_dist_change" in v else np.nan
+    # 3) Eyes and head (from the same face model)
+    eye = pd.to_numeric(g["eye_open"], errors="coerce")
+    f["eye_open"] = eye.mean() / normal_eye if normal_eye else np.nan  # 1 = normal for this person
+    f["blinks_per_min"] = blink_count(eye, normal_eye) / max(0.2, f["duration_s"]) * 60
+    fx = pd.to_numeric(g["face_x"], errors="coerce")
+    fy = pd.to_numeric(g["face_y"], errors="coerce")
+    f["head_move"] = np.nanstd(fx) + np.nanstd(fy)
+    f["face_size"] = pd.to_numeric(g["face_w"], errors="coerce").mean()  # bigger = closer to the screen
     return f
 
 
-def session_windows(folder, keep_signals=False):
-    gaze, events, probes, sw, sh = load_session(folder)
-    cloud = load_cloud(folder)
-    pid = os.path.basename(os.path.normpath(folder))
-    gaze = gaze.sort_values("t_ms")
-    if "gaze_sx" not in gaze:  # files from the older app version
-        gaze["gaze_sx"], gaze["gaze_sy"] = gaze.get("gaze_x"), gaze.get("gaze_y")
-    face = gaze[gaze["face"] == 1]
-    usual_open = float(np.nanmedian((face["r_open"] + face["l_open"]) / 2)) if len(face) else 0.25
-    rows, signals = [], []
-    for block in ("A", "B"):
-        segs = [(a, z) for a, z, b in task_segments(events) if b == block]
-        if not segs:
+def person_features(folder, pid):
+    gaze = pd.read_csv(folder / f"{pid}_gaze.csv")
+    sent = pd.read_csv(folder / f"{pid}_sentences.csv")
+    session = json.loads((folder / f"{pid}_session.json").read_text())
+    screen_w = session["screen"]["width"]
+    screen_h = session["screen"]["height"]
+    info = session.get("participant", {})
+    ratings = {r["when"]: r["stress"] for r in session.get("ratings", [])}
+    # The person's normal eye openness (median over the whole session)
+    normal_eye = pd.to_numeric(gaze["eye_open"], errors="coerce").median()
+
+    rows = []
+    for _, s in sent[sent["part"].isin(["A", "B"])].iterrows():
+        if s.get("skipped", 0) == 1:
             continue
-        mask = np.zeros(len(gaze), bool)
-        for a, z in segs:
-            mask |= (gaze["t_ms"] >= a).to_numpy() & (gaze["t_ms"] < z).to_numpy()
-        g = gaze[mask].copy()
-        if g.empty:
-            continue
-        # Task time: time inside segments, so the gaps do not count.
-        offsets, total = [], 0.0
-        for a, z in segs:
-            offsets.append((a, z, total))
-            total += z - a
-        tt = np.empty(len(g))
-        for k, t in enumerate(g["t_ms"].to_numpy()):
-            for a, z, off in offsets:
-                if a <= t < z:
-                    tt[k] = off + t - a
-                    break
-        g["task_ms"] = tt
-        g["win"] = (tt // (WINDOW_S * 1000)).astype(int)
-        for win, w in g.groupby("win"):
-            if w["task_ms"].iloc[-1] - w["task_ms"].iloc[0] < 0.8 * WINDOW_S * 1000:
-                continue  # the last, short piece
-            pts = None
-            if cloud is not None:
-                t_first, t_last = w["t_ms"].iloc[0], w["t_ms"].iloc[-1]
-                inside = np.zeros(len(cloud), bool)
-                ct = cloud["t_ms"].to_numpy()
-                for a, z in segs:
-                    inside |= (ct >= max(a, t_first)) & (ct <= min(z, t_last))
-                pts = cloud[inside]
-            f = window_features(w, sw, sh, usual_open, pts)
-            f["gaze_source"] = "gazerecorder" if cloud is not None else "mediapipe"
-            if f["valid_pct"] < MIN_VALID or len(f) < 5:
-                continue
-            end_t = w["t_ms"].iloc[-1]
-            # Stress rating from the next probe in this block (one comes after each passage).
-            vas = np.nan
-            if len(probes):
-                p = probes[(probes["block"] == block) & (probes["open_t_ms"] >= end_t) & (probes["open_t_ms"] <= end_t + 240000)]
-                p = p.dropna(subset=["vas"])
-                if len(p):
-                    vas = float(p.sort_values("open_t_ms")["vas"].iloc[0])
-            rows.append({"participant": pid, "block": block, "window": int(win), "stress": int(block == "B"), "vas": vas, **f})
-            if keep_signals:
-                v = w[w["face"] == 1]
-                t = v["task_ms"].to_numpy()
-                v = v.assign(open=(v["r_open"] + v["l_open"]) / 2)
-                signals.append(np.stack([resample(t, v[c].to_numpy(dtype=float)) for c in SIGNALS]))
-    df = pd.DataFrame(rows)
-    return (df, signals) if keep_signals else df
+        g = gaze[(gaze["t_ms"] >= s["t_start_ms"]) & (gaze["t_ms"] <= s["t_end_ms"])]
+        g = g[g["phase"] == "sentence"]
+        row = {
+            "participant": pid, "adhd": info.get("adhd", ""), "part": s["part"],
+            "stress": 1 if s["part"] == "B" else 0,
+            "story_id": s["story_id"], "sentence_n": s["sentence_n"], "timed_out": s["timed_out"],
+            "rating_start": ratings.get("start"), "rating_after_A": ratings.get("after_A"), "rating_after_B": ratings.get("after_B"),
+        }
+        row.update(sentence_features(g, s, screen_w, screen_h, normal_eye))
+        rows.append(row)
+    return rows
 
 
-def all_windows(data_dir, keep_signals=False):
-    frames, sigs = [], []
-    for folder in sorted(glob.glob(os.path.join(data_dir, "*"))):
-        if not os.path.isdir(folder) or not find(folder, "gaze.csv"):
-            continue
-        out = session_windows(folder, keep_signals)
-        df, s = out if keep_signals else (out, [])
-        frames.append(df)
-        sigs += s
-    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-    return (df, np.array(sigs)) if keep_signals else df
+def main():
+    folder = Path(sys.argv[1] if len(sys.argv) > 1 else "data")
+    ids = sorted(p.name.replace("_session.json", "") for p in folder.glob("*_session.json"))
+    if not ids:
+        sys.exit(f"No *_session.json files in {folder}. Put all downloaded files in that folder.")
+    rows = []
+    for pid in ids:
+        try:
+            rows += person_features(folder, pid)
+            print(f"  {pid}: ok")
+        except FileNotFoundError as e:
+            print(f"  {pid}: missing file ({e.filename}), skipped")
+    table = pd.DataFrame(rows)
+    out = folder / "features.csv"
+    table.to_csv(out, index=False)
+    print(f"Saved {len(table)} sentences from {table['participant'].nunique()} people -> {out}")
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("data_dir")
-    ap.add_argument("--out", default="windows.csv")
-    args = ap.parse_args()
-    df = all_windows(args.data_dir)
-    df.to_csv(args.out, index=False)
-    print(f"{len(df)} windows from {df['participant'].nunique() if len(df) else 0} participants -> {args.out}")
+    main()
