@@ -52,7 +52,8 @@ def per_person_z(df, cols):
 
 
 def stress_check(df, lines):
-    r = df.groupby("participant")[["rating_start", "rating_after_A", "rating_after_B"]].first()
+    cols = [c for c in ["rating_start", "rating_after_A", "rating_after_B", "rating_after_C"] if c in df]
+    r = df.groupby("participant")[cols].first()
     lines.append("## 1. Stress check (0-100 ratings; very old sessions used 0-10)\n")
     lines.append(r.to_string() + "\n")
     lines.append(f"Average: start {r.rating_start.mean():.1f}, after A {r.rating_after_A.mean():.1f}, after B {r.rating_after_B.mean():.1f}")
@@ -60,23 +61,31 @@ def stress_check(df, lines):
     if len(diff) >= 5 and (diff != 0).any():
         p = wilcoxon(diff).pvalue
         lines.append(f"After B minus after A: mean {diff.mean():+.1f}. Wilcoxon p = {p:.3f}")
-    lines.append(f"People who felt MORE stress after B: {(diff > 0).sum()} of {len(diff)}\n")
+    lines.append(f"People who felt MORE stress after B: {(diff > 0).sum()} of {len(diff)}")
+    if "rating_after_C" in r and r.rating_after_C.notna().any():
+        down = (r.rating_after_C - r.rating_after_B).dropna()
+        lines.append(f"After C (calm again): mean {r.rating_after_C.mean():.1f}. People whose stress went DOWN from B to C: {(down < 0).sum()} of {len(down)}")
+    lines.append("")
 
 
-def compare_parts(df, lines):
-    lines.append("## 2. Part A vs Part B (each person's average, then compared)\n")
-    lines.append(f"{'feature':20s} {'A mean':>9s} {'B mean':>9s} {'B>A people':>11s} {'p':>7s}")
+def compare_two(df, lines, first, second, title, note=""):
+    """Compare two parts. Each person's average per part, then a paired Wilcoxon test."""
+    lines.append(f"## {title}\n")
+    lines.append(f"{'feature':20s} {first + ' mean':>9s} {second + ' mean':>9s} {second + '>' + first + ' people':>11s} {'p':>7s}")
     rows = []
     for c in EYE_FEATURES + TIME_FEATURES:
         m = df.groupby(["participant", "part"])[c].mean().unstack()
-        if not {"A", "B"} <= set(m.columns):
+        if not {first, second} <= set(m.columns):
             continue
-        m = m.dropna()
-        d = m["B"] - m["A"]
+        m = m[[first, second]].dropna()
+        d = m[second] - m[first]
         p = wilcoxon(d).pvalue if len(d) >= 5 and (d != 0).any() else np.nan
-        rows.append({"feature": c, "A": m["A"].mean(), "B": m["B"].mean(), "B_higher": int((d > 0).sum()), "n": len(d), "p": p})
-        lines.append(f"{c:20s} {m['A'].mean():9.3f} {m['B'].mean():9.3f} {int((d > 0).sum()):>5d} of {len(d):<3d} {p:7.3f}")
-    lines.append("\nNote: with 5 people, the smallest possible p is 0.0625. Look at 'B>A people' too.\n")
+        rows.append({"feature": c, first: m[first].mean(), second: m[second].mean(), f"{second}_higher": int((d > 0).sum()), "n": len(d), "p": p})
+        lines.append(f"{c:20s} {m[first].mean():9.3f} {m[second].mean():9.3f} {int((d > 0).sum()):>5d} of {len(d):<3d} {p:7.3f}")
+    lines.append("\nNote: with 5 people, the smallest possible p is 0.0625. Look at the 'people' column too.")
+    if note:
+        lines.append(note)
+    lines.append("")
     return pd.DataFrame(rows)
 
 
@@ -103,10 +112,22 @@ def main():
     lines = [f"# Results ({df['participant'].nunique()} people, {len(df)} sentences)\n"]
 
     stress_check(df, lines)
-    compare_parts(df, lines).to_csv(out / "part_A_vs_B.csv", index=False)
+    compare_two(df, lines, "A", "B", "2. Part A (calm) vs Part B (stress)").to_csv(out / "part_A_vs_B.csv", index=False)
+    if (df["part"] == "C").any():
+        compare_two(df, lines, "B", "C", "2b. Recovery: Part B (stress) vs Part C (calm again)",
+                    "If a feature changed from A to B, and goes BACK in C, the change was probably stress, not tiredness."
+                    ).to_csv(out / "part_B_vs_C.csv", index=False)
+        compare_two(df, lines, "A", "C", "2c. Tiredness check: Part A vs Part C (both calm)",
+                    "If A and C are similar, tiredness did not change the eyes much."
+                    ).to_csv(out / "part_A_vs_C.csv", index=False)
+    excl = folder / "excluded.csv"
+    if excl.exists() and len(pd.read_csv(excl)):
+        lines.insert(1, f"Excluded by the calibration rule: {', '.join(pd.read_csv(excl).participant.astype(str))}\n")
 
     lines.append("## 3. AI model: calm (A) or stress (B)? Leave-one-person-out\n")
-    z = per_person_z(df, EYE_FEATURES + TIME_FEATURES)
+    # The model learns only calm (A) vs stress (B). Part C is not used here.
+    ab = df[df["part"].isin(["A", "B"])]
+    z = per_person_z(ab, EYE_FEATURES + TIME_FEATURES)
     models = {
         "chance (always guess the most common)": DummyClassifier(strategy="most_frequent"),
         "logistic regression": make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression(max_iter=1000)),

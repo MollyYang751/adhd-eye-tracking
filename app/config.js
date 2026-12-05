@@ -24,6 +24,9 @@ const CONFIG = {
   // If both parts use the same list, it is split in two, differently for each person.
   partAStories: 'hard',
   partBStories: 'hard',
+  // Part C: calm again after Part B (no time limit, no feedback). It checks if the
+  // eyes go back to normal: if yes, the Part B change was stress, not tiredness.
+  partCStories: DEMO ? 2 : 3,
 
   // ---------- Text ----------
   // The sentence is one line, in the middle of the screen.
@@ -78,9 +81,9 @@ const CONFIG = {
     // Almazrouei 4) Time limit: a countdown bar on each sentence and question.
     // Time limit = this fraction of the person's own Part A time.
     countdown: true,
-    countdownFraction: 0.8,
+    countdownFraction: 0.9,
     sentenceMinMs: 1500,
-    questionMinMs: 3000,
+    questionMinMs: 6000, // a question always gets at least 6 seconds
     // Used only if Part A has no times (for example, skipped in testing).
     fallbackMsPerChar: 55,
     fallbackQuestionMs: 6000,

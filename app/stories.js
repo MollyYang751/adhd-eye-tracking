@@ -427,4 +427,45 @@ const HARD_STORIES = [
     options: ['Her careful revisions likely improved the book.', 'She gave up writing after the first rejection.', 'The publishers asked her to make the book twice as long.'],
     answer: 0,
   },
+  {
+    id: 'h21',
+    sentences: [
+      'The hospital introduced a new checklist before every surgery.',
+      'Nurses had to confirm the patient\u2019s name, allergies and procedure.',
+      'After one year, the number of serious mistakes was reviewed.',
+    ],
+    options: ['The checklist had reduced the number of errors.', 'The surgeons stopped doing operations completely.', 'The patients were asked to write the checklist.'],
+    answer: 0,
+  },
+  {
+    id: 'h22',
+    sentences: [
+      'The coastal town depended almost entirely on fishing for its income.',
+      'Over several years, the fish population declined because of overfishing.',
+      'Many young residents began moving to larger cities for work.',
+    ],
+    options: ['The town\u2019s population and economy started to shrink.', 'The town became famous for its huge fish markets.', 'The fish population grew because people left.'],
+    answer: 0,
+  },
+  {
+    id: 'h23',
+    sentences: [
+      'The violinist practiced the difficult passage hundreds of times.',
+      'During the concert, her hands were trembling from nervousness.',
+      'Nevertheless, her fingers moved through the notes almost automatically.',
+    ],
+    options: ['Her long practice helped her play well despite her nerves.', 'She forgot the music and left the stage.', 'The audience asked her to play a different instrument.'],
+    answer: 0,
+  },
+  {
+    id: 'h24',
+    sentences: [
+      'Researchers gave one group of mice a running wheel in their cage.',
+      'The other group lived in identical cages without any wheel.',
+      'Later, both groups were tested on how quickly they learned a maze.',
+    ],
+    options: ['The active mice probably learned the maze faster.', 'The mice without a wheel could not see the maze.', 'The running wheel made the mice forget everything.'],
+    answer: 0,
+  },
 ];
+

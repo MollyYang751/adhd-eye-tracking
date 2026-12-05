@@ -27,6 +27,21 @@ MARGIN_X = 150  # pixels left and right
 MARGIN_Y = 120  # pixels above and below
 # A blink = eye openness below this part of the person's normal openness.
 BLINK_LEVEL = 0.65
+# EXCLUSION RULE (decided BEFORE looking at results):
+# a person is removed if the final calibration error is above this, in any calibration round.
+MAX_CALIBRATION_ERROR_PX = 200
+
+
+def calibration_check(session):
+    """Returns (ok, worst error). Uses the LAST try of each calibration round ('1', '2')."""
+    last = {}
+    for c in session.get("calibrations", []):
+        last[c["name"]] = c.get("error_px")
+    errors = [e for e in last.values() if e is not None]
+    if not errors:
+        return False, None
+    worst = max(errors)
+    return worst <= MAX_CALIBRATION_ERROR_PX, worst
 
 
 warnings.filterwarnings("ignore")  # hide noisy library warnings
@@ -99,16 +114,17 @@ def person_features(folder, pid):
     normal_eye = pd.to_numeric(gaze["eye_open"], errors="coerce").median()
 
     rows = []
-    for _, s in sent[sent["part"].isin(["A", "B"])].iterrows():
+    for _, s in sent[sent["part"].isin(["A", "B", "C"])].iterrows():
         if s.get("skipped", 0) == 1:
             continue
         g = gaze[(gaze["t_ms"] >= s["t_start_ms"]) & (gaze["t_ms"] <= s["t_end_ms"])]
         g = g[g["phase"] == "sentence"]
         row = {
             "participant": pid, "adhd": info.get("adhd", ""), "part": s["part"],
-            "stress": 1 if s["part"] == "B" else 0,
+            "stress": 1 if s["part"] == "B" else 0,  # the AI model uses only A (0) and B (1)
             "story_id": s["story_id"], "sentence_n": s["sentence_n"], "timed_out": s["timed_out"],
             "rating_start": ratings.get("start"), "rating_after_A": ratings.get("after_A"), "rating_after_B": ratings.get("after_B"),
+            "rating_after_C": ratings.get("after_C"),
         }
         row.update(sentence_features(g, s, screen_w, screen_h, normal_eye))
         rows.append(row)
@@ -120,13 +136,23 @@ def main():
     ids = sorted(p.name.replace("_session.json", "") for p in folder.glob("*_session.json"))
     if not ids:
         sys.exit(f"No *_session.json files in {folder}. Put all downloaded files in that folder.")
-    rows = []
+    rows, excluded = [], []
     for pid in ids:
         try:
+            session = json.loads((folder / f"{pid}_session.json").read_text())
+            ok, worst = calibration_check(session)
+            if not ok:
+                excluded.append({"participant": pid, "worst_calibration_error_px": worst,
+                                 "reason": f"calibration error above {MAX_CALIBRATION_ERROR_PX} px" if worst else "no calibration"})
+                print(f"  {pid}: EXCLUDED (calibration error {worst} px > {MAX_CALIBRATION_ERROR_PX})")
+                continue
             rows += person_features(folder, pid)
-            print(f"  {pid}: ok")
+            print(f"  {pid}: ok (calibration error {worst} px)")
         except FileNotFoundError as e:
             print(f"  {pid}: missing file ({e.filename}), skipped")
+    pd.DataFrame(excluded, columns=["participant", "worst_calibration_error_px", "reason"]).to_csv(folder / "excluded.csv", index=False)
+    if not rows:
+        sys.exit("No people left after the exclusion rule.")
     table = pd.DataFrame(rows)
     out = folder / "features.csv"
     table.to_csv(out, index=False)

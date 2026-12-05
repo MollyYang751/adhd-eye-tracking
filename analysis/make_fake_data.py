@@ -18,9 +18,9 @@ W, H = 1440, 900
 def one_person(pid, rng, folder):
     gaze, sents, t = [], [], 1000.0
     stress_effect = rng.uniform(0.3, 1.0)  # how much stress changes this person
-    for part in ["A", "B"]:
+    for part in ["A", "B", "C"]:
         s_eff = stress_effect if part == "B" else 0.0
-        for k in range(10):
+        for k in range(3 if part == "C" else 9):
             story = f"{part}{k:02d}"
             for n in (1, 2, 3):
                 chars = int(rng.integers(30, 52))
@@ -49,10 +49,12 @@ def one_person(pid, rng, folder):
                               "box_left": round(box[0]), "box_top": round(box[1]), "box_right": round(box[2]), "box_bottom": round(box[3])})
                 t += 200
             t += 3000
-    a = int(rng.integers(1, 4))
+    a = int(rng.integers(10, 35))  # 0-100 stress scale
     session = {"participant": {"id": pid, "adhd": "diagnosed"}, "screen": {"width": W, "height": H},
                "ratings": [{"when": "start", "stress": a}, {"when": "after_A", "stress": a},
-                           {"when": "after_B", "stress": a + int(rng.integers(1, 5))}], "fake_data": True}
+                           {"when": "after_B", "stress": a + int(rng.integers(15, 45))}, {"when": "after_C", "stress": a}],
+               "calibrations": [{"name": "1", "error_px": int(rng.integers(80, 180))}, {"name": "2", "error_px": int(rng.integers(80, 180))}],
+               "fake_data": True}
     pd.DataFrame(gaze).to_csv(folder / f"{pid}_gaze.csv", index=False)
     pd.DataFrame(sents).to_csv(folder / f"{pid}_sentences.csv", index=False)
     (folder / f"{pid}_session.json").write_text(json.dumps(session))

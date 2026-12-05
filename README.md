@@ -18,7 +18,7 @@ With **one short sentence in the middle, in big letters**, we only ask:
 Hutt et al. (2023, *Behavior Research Methods*) used the same idea: one sentence per screen,
 big areas, and simple gaze features.
 
-## The session (about 15 to 20 minutes)
+## The session (about 20 to 25 minutes)
 
 | Step | What happens |
 |---|---|
@@ -33,6 +33,8 @@ big areas, and simple gaze features.
 | 9. Break + calibration | 30 s rest, then the dots again |
 | 10. **Part B (stress)** | 9 other stories in 3 blocks: warning, countdown, answer feedback, block messages |
 | 11. Stress rating 3 | "Looking back…" about Part B, 0–100% |
+| 11b. **Part C (calm again)** | 3 more stories, no time limit, no feedback (checks tiredness) |
+| 11c. Stress rating 4 | "Looking back…" about Part C, 0–100% |
 | 12. Last question | "Did you believe the score?" |
 | 13. Debrief | Tells the truth: the comparison was not real. **4 data files download.** |
 
@@ -46,7 +48,7 @@ In their study, the stress group felt much more stressed than the calm group (st
 | Their stress group | Our Part B |
 |---|---|
 | Warning: performance is being monitored | Same: "your performance in this part is being monitored and recorded" |
-| Questions with a time limit | Countdown bar on each sentence and question (80% of the person's own Part A speed) |
+| Questions with a time limit | Countdown bar on each sentence (90% of the person's own Part A speed) and question (at least 6 s) |
 | Feedback after each answer: grey "OK", red "wrong", red "time out" | Same: grey **OK**, red **Wrong**, red **Time out** |
 | 3 blocks of 8 questions | 3 blocks of 3 stories |
 | After each block: 3 of 8 or fewer correct → a message comparing them with other participants; else a neutral message | Same rule (37.5% or fewer correct): "This is lower than most other participants." Else: "Please continue with the next block." |
@@ -104,7 +106,7 @@ analysis/
 | `P01_gaze.csv` | one gaze point (~30 per second) | `t_ms`, `phase`, `part`, `story_id`, `sentence_n`, `gx`, `gy` (gaze, drift-fixed), `eye_open`, `face_x`, `face_y`, `face_w` |
 | `P01_sentences.csv` | one sentence | `part`, `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
 | `P01_answers.csv` | one question | `correct`, `rt_ms`, `timed_out` |
-| `P01_session.json` | the whole session | stress ratings (0–100), Part B block results (`blocks`), calibration error, drift checks, settings |
+| `P01_session.json` | the whole session | stress ratings (0–100: start, after A, B, C), Part B block results (`blocks`), calibration error, drift checks, settings |
 
 The webcam video is **not** saved. Everything runs in the browser.
 
@@ -123,13 +125,30 @@ Blinks and head movement come from the same face model inside WebGazer.
   (with `?demo=1&showgaze=1`) and check the calibration error.
 - The analysis runs on fake data (`make_fake_data.py`) and on one test session.
 
+## Why Part C?
+
+Part B always comes after Part A. So if the eyes change in Part B, a professor can ask:
+"Was it stress, or were they just tired?" Part C answers this. It is calm again, like Part A.
+- The eyes go **back to normal** in C → the Part B change was probably **stress**.
+- The eyes **stay changed** in C → it was probably **tiredness**.
+
+## Exclusion rule (decided before data collection)
+
+A person is **removed from the analysis** if the final calibration error is **above 200 px**
+in any calibration round (the last try of round 1 and of round 2 counts).
+`analysis/features.py` applies this rule and lists removed people in `excluded.csv`.
+Write this rule in your report as decided **before** looking at the results. Do not change it later.
+
 ## Limits to write in the report
 
-- Part B always comes after Part A, so tiredness can also change Part B.
-- The countdown makes Part B reading shorter. So reading time is not a fair stress sign by itself;
-  the analysis has an "eye features only" model for this.
+- Part B always comes after Part A. Part C (calm again) helps check tiredness, but does not fully remove the order effect.
+- **The timer changes reading itself.** Rushing changes eye movements even without stress. So reading time,
+  and maybe some eye features, change partly because of the time limit. The analysis has an
+  "eye features only" model, but this limit stays.
 - The countdown bar is at the top of the screen and may pull the eyes a little in Part B.
-- With 5 people, the smallest possible p value (Wilcoxon) is 0.0625.
+- People do the study at home alone, so light and posture are not controlled (see the exclusion rule).
+- With 5 people, the smallest possible p value (Wilcoxon) is 0.0625. 6 or more people are better.
+- The stress method is adapted from Almazrouei et al. (2022), not copied (see the table above).
 
 ## References
 
