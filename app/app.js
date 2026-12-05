@@ -220,11 +220,13 @@ async function stepCamera() {
 
 // Calibration: look at dots. The tracker learns from the 9 dots, then 4 test
 // dots measure how far off it is (in pixels).
-async function stepCalibration(name) {
+async function stepCalibration(name, tryN = 1) {
   Tracker.setContext({ phase: `calibration_${name}`, part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  await page('Look at the dots', `<p>A dot will move around the screen. <b>Look at the middle of each dot</b> until it moves.</p>
-    <p>Keep your head still. You don't need to click.</p>`, 'Start');
+  if (tryN === 1) {
+    await page('Look at the dots', `<p>A dot will move around the screen. <b>Look at the middle of each dot</b> until it moves.</p>
+      <p>Keep your head still. You don't need to click.</p>`, 'Start');
+  }
   Tracker.resetCalibration();
   const W = window.innerWidth; const H = window.innerHeight;
   const runDot = async ([px, py], train) => {
@@ -244,17 +246,40 @@ async function stepCalibration(name) {
     return Math.hypot(c[0] - t.target[0], c[1] - t.target[1]);
   });
   const errorPx = Math.round(median(errors));
-  const result = { name, t_ms: now(), error_px: Number.isFinite(errorPx) ? errorPx : null, errors_px: errors.map(Math.round), points: tests.map((t) => t.samples.length) };
+  const target = CONFIG.calibrationTargetPx;
+  const passed = Number.isFinite(errorPx) && errorPx <= target;
+  const lastTry = tryN >= CONFIG.calibrationMaxTries;
+  const result = {
+    name, try: tryN, t_ms: now(), error_px: Number.isFinite(errorPx) ? errorPx : null, target_px: target,
+    passed: passed ? 1 : 0, errors_px: errors.map(Math.round), points: tests.map((t) => t.samples.length),
+  };
   DATA.calibrations.push(result);
   logEvent('calibration_done', result);
-  const quality = !Number.isFinite(errorPx) ? 'no data' : errorPx < 150 ? 'good' : errorPx < 250 ? 'OK' : 'poor';
-  show(`<div class="page"><h1>Calibration done</h1>
-    <p>Quality: <b>${quality}</b> (error about ${Number.isFinite(errorPx) ? errorPx : '?'} pixels).</p>
-    ${quality === 'poor' || quality === 'no data' ? '<p>Tip: check the light and keep your head still, then try again.</p>' : ''}
-    <div class="row"><button class="btn secondary" data-value="again">Calibrate again</button>
-    <button class="btn" data-value="next">Continue</button></div></div>`);
-  const r = await waitFor({ clicks: '.btn' });
-  if (r.value === 'again') return stepCalibration(name);
+  const shown = Number.isFinite(errorPx) ? `${errorPx} pixels` : 'not measured (face not found)';
+  if (passed) {
+    DATA[`calibration_${name}_passed`] = true;
+    await page('Calibration done ✓', `<p class="status ok"><b>Good!</b> Error: ${shown} (goal: ${target} or less).</p>
+      <p>Please keep sitting the same way from now on.</p>`, 'Continue');
+    return;
+  }
+  if (lastTry) {
+    // Do not get stuck: continue, but save that the goal was not reached.
+    DATA[`calibration_${name}_passed`] = false;
+    logEvent('calibration_not_passed', { name, tries: tryN, error_px: result.error_px });
+    await page('Calibration finished', `<p>Error: ${shown}. The goal was ${target} or less.</p>
+      <p>That is OK. We will continue now.</p>`, 'Continue');
+    return;
+  }
+  await page('Let\'s try again', `<p class="status bad">Error: <b>${shown}</b>. The goal is <b>${target} or less</b>.</p>
+    <p>Tips that help most:</p>
+    <ul class="tips">
+      <li>Put a light <b>in front of you</b>, not behind you (no window behind you).</li>
+      <li>Sit still. Rest your elbows on the desk.</li>
+      <li>Keep your face in the middle of the screen, about one arm away.</li>
+      <li>Look at the <b>small black center</b> of each dot until it moves.</li>
+    </ul>
+    <p class="note">Try ${tryN + 1} of ${CONFIG.calibrationMaxTries}.</p>`, 'Try again');
+  return stepCalibration(name, tryN + 1);
 }
 
 // Stress rating 0-100% (VAS), like Almazrouei et al. (2022).
