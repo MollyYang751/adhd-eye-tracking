@@ -15,7 +15,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v5.6-drive-upload',
+  version: 'v5.7-timer-text',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -95,6 +95,9 @@ const CONFIG = {
     // 1.0 = exactly the person's normal (median) Part A speed, so about half the sentences
     // would still run out. 1.15 = a little more than normal: tight, but most sentences fit.
     sentenceMinMs: 2500,
+    // Part A sentences faster than this (ms per letter) are not used for the time limit:
+    // nobody can read that fast, so Space was pressed without reading. 20 ms/letter ≈ 1.3 s for a 65-letter sentence.
+    minMsPerChar: 20,
     questionMinMs: 6000, // a question always gets at least 6 seconds
     // Used only if Part A has no times (for example, skipped in testing).
     fallbackMsPerChar: 55,

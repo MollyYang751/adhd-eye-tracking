@@ -344,7 +344,8 @@ function fakeScoreText(partAnswers) {
 // Time limits for Part B, from this person's own Part A speed.
 function partBLimits() {
   const s = CONFIG.stress;
-  const a = DATA.sentences.filter((x) => x.part === 'A' && !x.skipped);
+  // Sentences faster than minMsPerChar were not really read (Space pressed by mistake), so they are left out.
+  const a = DATA.sentences.filter((x) => x.part === 'A' && !x.skipped && x.duration_ms / x.chars >= s.minMsPerChar);
   const q = DATA.answers.filter((x) => x.part === 'A' && !x.skipped);
   const msPerChar = median(a.map((x) => x.duration_ms / x.chars));
   const qMs = median(q.map((x) => x.rt_ms));
@@ -654,8 +655,10 @@ async function main() {
     let intro = '<p>In Part B, you read more stories in the same way.</p>';
     if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
     if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
-    if (s.blockFeedback) intro += `<p>Part B has ${Math.ceil(storiesB.length / s.storiesPerBlock)} blocks. After each block, you will see your result.</p>`;
-    if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time. When it ends, the next sentence comes.</p>';
+    const nBlocks = Math.ceil(storiesB.length / s.storiesPerBlock);
+    if (s.blockFeedback) intro += `<p>Part B has ${nBlocks} ${nBlocks === 1 ? 'block' : 'blocks'}. After each block, you will see your result.</p>`;
+    if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time.</p>'
+      + '<p>Press <kbd>Space</kbd> <b>as soon as</b> you finish a sentence. If the bar ends first, the sentence counts as <b>too slow</b>.</p>';
     if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
     if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';
     await page('Part B', intro, 'Start Part B');
