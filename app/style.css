@@ -40,7 +40,7 @@ kbd { border: 1px solid #aeb3ba; border-bottom-width: 2px; border-radius: 4px; p
 .scale { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 24px; }
 .scale-btn { width: 46px; height: 46px; font: inherit; font-weight: 600; border-radius: 5px; border: 1px solid #aeb3ba; background: #fff; cursor: pointer; }
 .scale-btn:hover { border-color: var(--accent); color: var(--accent); }
-.scale-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; margin-top: 8px; max-width: 556px; }
+.scale-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: 15px; margin-top: 8px; max-width: 600px; }
 
 /* Calibration and drift dot: starts big and shrinks, with a small dark centre to look at */
 .dot { position: fixed; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: var(--accent);
@@ -93,3 +93,18 @@ kbd { border: 1px solid #aeb3ba; border-bottom-width: 2px; border-radius: 4px; p
 
 /* WebGazer's camera picture */
 #webgazerVideoContainer { z-index: 30 !important; }
+
+/* Part B answer feedback (Almazrouei et al., 2022): grey OK, red Wrong / Time out */
+.fb { margin: 0; font-size: 56px; font-weight: 700; }
+.fb-ok { color: #8a8f96; }
+.fb-bad { color: var(--warn); }
+.big-msg { font-size: 22px; }
+.warn-box { padding: 10px 14px; color: var(--warn); background: var(--warn-soft); border-radius: 5px; }
+/* 0-100 slider. No thumb until the first click, so the start point does not change the answer. */
+.vas { -webkit-appearance: none; appearance: none; display: block; width: 100%; max-width: 600px; height: 10px; margin: 36px 0 8px;
+  padding: 0; border: 0; border-radius: 5px; background: #e6e8ea; cursor: pointer; }
+.vas::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); }
+.vas::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--accent); }
+.vas.untouched::-webkit-slider-thumb { opacity: 0; }
+.vas.untouched::-moz-range-thumb { opacity: 0; }
+.btn:disabled { background: #a9b3c1; border-color: #a9b3c1; cursor: not-allowed; }

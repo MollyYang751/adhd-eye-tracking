@@ -18,7 +18,7 @@ const CONFIG = {
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
-  storiesPerPart: DEMO ? 3 : 10,
+  storiesPerPart: DEMO ? 3 : 9, // 3 blocks of 3 stories in each part
   practiceStories: 1,
   // Which stories each part uses: 'easy' (STORIES) or 'hard' (HARD_STORIES), in stories.js.
   // If both parts use the same list, it is split in two, differently for each person.
@@ -45,9 +45,29 @@ const CONFIG = {
   driftMaxPx: 250, // a bigger shift is not used (head moved too much)
 
   // ---------- Stress (Part B) ----------
+  // Part B follows the online stress method of Almazrouei, Morgan & Dror (2022),
+  // Behavior Research Methods 55(5), 2575-2582, https://doi.org/10.3758/s13428-022-01915-3
+  //   Stress group (our Part B): a warning that performance is monitored, a time limit,
+  //   feedback after every answer (grey "OK", red "Wrong", red "Time out"), and after
+  //   each block a message that compares the person with other participants if the
+  //   score is low (else a neutral message).
+  //   Control group (our Part A): the same kind of items, no time limit, no feedback.
   // Turn each stressor on (true) or off (false).
   stress: {
-    // 1) Mental math before Part B (Trier / MIST style).
+    // Almazrouei 1) Warning before Part B: "your performance is being monitored".
+    monitoringWarning: true,
+    // Almazrouei 2) Feedback after every answer.
+    answerFeedback: true,
+    answerFeedbackMs: 1500,
+    // Almazrouei 3) Blocks with a message at the end of each block.
+    // The paper: 3 blocks x 8 questions, negative message if 3 or fewer correct (3/8 = 37.5%).
+    // Here: 3 blocks x 3 stories, negative message if this part of the answers or fewer is correct.
+    blocks: 3,
+    blockFeedback: true,
+    negativeIfCorrectAtMost: 0.375,
+    blockMessageMs: 4000,
+
+    // EXTRA (not in Almazrouei): mental math before Part B (Trier / MIST style).
     math: false,
     mathMs: DEMO ? 40000 : 120000,
     mathStart: 1022,
@@ -55,7 +75,7 @@ const CONFIG = {
     mathFirstLimitMs: 7000, // time for one answer at the start
     mathMinLimitMs: 3000, // it gets faster after each correct answer, down to this
 
-    // 2) Countdown bar on each sentence and question.
+    // Almazrouei 4) Time limit: a countdown bar on each sentence and question.
     // Time limit = this fraction of the person's own Part A time.
     countdown: true,
     countdownFraction: 0.8,
@@ -65,15 +85,15 @@ const CONFIG = {
     fallbackMsPerChar: 55,
     fallbackQuestionMs: 6000,
 
-    // 3) Fake score bar: always shows the person below average.
-    fakeScore: true,
+    // EXTRA (not in Almazrouei): fake score bar, always below average. Off, to follow the paper.
+    fakeScore: false,
     averageScore: 84,
     fakeScoreMax: 58, // the shown score is never higher than this
 
-    // 4) Sounds: a buzz for "too slow" / wrong, and soft ticks in the last 2 s.
+    // EXTRA: sounds: a buzz for "too slow" / wrong, and soft ticks in the last 2 s.
     sounds: false,
 
-    // 5) Being judged: a message before Part B.
+    // EXTRA: "your results will be compared with the other students" before Part B.
     evaluationMessage: false,
   },
 
