@@ -25,7 +25,7 @@ big areas, and simple gaze features.
 | 1. Welcome | Consent text (put your class text in `app/app.js`, `stepWelcome`) |
 | 2. About you | ID, ADHD (yes / think so / no), glasses |
 | 3. Camera check | Face in the green box |
-| 4. Calibration | Look at 9 dots, then 4 test dots measure the error |
+| 4. Calibration | Look at 9 dots, then 4 test dots measure the error. **Repeats until the error is 150 px or less** (up to 5 tries) |
 | 5. Stress rating 1 | "How stressed do you feel right now?" 0–100% |
 | 6. Practice | 1 story |
 | 7. **Part A (calm)** | 9 stories. No time limit. No feedback. |
@@ -131,6 +131,14 @@ Part B always comes after Part A. So if the eyes change in Part B, a professor c
 "Was it stress, or were they just tired?" Part C answers this. It is calm again, like Part A.
 - The eyes go **back to normal** in C → the Part B change was probably **stress**.
 - The eyes **stay changed** in C → it was probably **tiredness**.
+
+## Calibration goal
+
+Each calibration repeats until the error is **150 px or less** (about 4 degrees, the usual WebGazer accuracy).
+Between tries, the participant sees simple tips (light in front, sit still, look at the dot center).
+After 5 tries the study continues anyway, so nobody gets stuck, and `calibration_1_passed` /
+`calibration_2_passed` = false is saved in `session.json`. Change the numbers in `app/config.js`
+(`calibrationTargetPx`, `calibrationMaxTries`).
 
 ## Exclusion rule (decided before data collection)
 

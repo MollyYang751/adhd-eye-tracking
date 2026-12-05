@@ -42,6 +42,13 @@ const CONFIG = {
   testDots: [[30, 30], [70, 30], [30, 70], [70, 70]],
   dotMs: 1800, // time on each dot
   dotSettleMs: 600, // first part of each dot is not used (eyes still moving)
+  // Calibration must reach this error (median of the 4 test dots, in pixels), or it repeats.
+  // 150 px ≈ 4 degrees on a laptop, the usual WebGazer accuracy (Papoutsaki et al., 2016).
+  // The analysis removes people above 200 px, so 150 px leaves a safety margin.
+  calibrationTargetPx: 150,
+  // After this many tries the study continues anyway (so nobody gets stuck), and
+  // calibration_passed = false is saved. The analysis rule (200 px) still applies.
+  calibrationMaxTries: 5,
 
   // One dot in the middle before each story. Fixes small drift of the tracker.
   driftDotMs: 1500,
