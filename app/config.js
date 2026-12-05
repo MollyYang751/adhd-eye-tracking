@@ -116,7 +116,7 @@ const CONFIG = {
   // At the end, the 4 files are sent to your Google Drive (see google-drive/SETUP.md).
   // Paste your Apps Script web app address here (it ends with /exec).
   // Empty '' = no sending: the files are only downloaded on the participant's computer.
-  uploadUrl: '',
+  uploadUrl: 'https://script.google.com/macros/s/AKfycbztY3ru3QBAx2k0EVQhVOKzoqDniZiPw1JNMH661sEglxVSvM0HPkb44iZRe2DLBMN8-g/exec',
   uploadKey: 'adhd-study-2026', // must be the same as UPLOAD_KEY in google-drive/Code.gs
   uploadTimeoutMs: 90000,
 
