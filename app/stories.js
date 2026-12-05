@@ -467,5 +467,165 @@ const HARD_STORIES = [
     options: ['The active mice probably learned the maze faster.', 'The mice without a wheel could not see the maze.', 'The running wheel made the mice forget everything.'],
     answer: 0,
   },
+  {
+    id: 'h25',
+    sentences: [
+      'The museum installed motion sensors to protect its rare manuscripts.',
+      'Each night, the alarm rang although the rooms were completely empty.',
+      'Technicians discovered that warm air from the heaters triggered the sensors.',
+    ],
+    options: ['They adjusted the sensors or moved the heaters.', 'They removed the manuscripts from the museum forever.', 'They decided ghosts were walking through the rooms.'],
+    answer: 0,
+  },
+  {
+    id: 'h26',
+    sentences: [
+      'A small bakery began selling bread at half price after six o’clock.',
+      'Previously, it had thrown away a large amount of unsold bread each evening.',
+      'Within a month, evening customers had doubled.',
+    ],
+    options: ['The bakery wasted much less bread than before.', 'The bakery stopped baking bread in the morning.', 'Customers complained that the bread was too cheap.'],
+    answer: 0,
+  },
+  {
+    id: 'h27',
+    sentences: [
+      'The marathon runner trained for months at a high mountain camp.',
+      'The thin air forced her body to produce more red blood cells.',
+      'She then competed in a race held at sea level.',
+    ],
+    options: ['Her body carried oxygen more efficiently during the race.', 'She could not breathe at all at sea level.', 'She decided to stop running after the first kilometer.'],
+    answer: 0,
+  },
+  {
+    id: 'h28',
+    sentences: [
+      'The government reduced the price of public transport by fifty percent.',
+      'Traffic jams in the city center decreased within a few months.',
+      'However, buses during rush hour became extremely crowded.',
+    ],
+    options: ['The city needed to add more buses at busy times.', 'People stopped using buses completely.', 'Car traffic increased because of cheaper buses.'],
+    answer: 0,
+  },
+  {
+    id: 'h29',
+    sentences: [
+      'The chemist accidentally left a dish of bacteria uncovered overnight.',
+      'The next morning, a mold had grown near the edge of the dish.',
+      'Around the mold, all the bacteria had died.',
+    ],
+    options: ['The mold probably produced a substance that kills bacteria.', 'The bacteria had eaten the mold during the night.', 'The dish had become too cold for anything to live.'],
+    answer: 0,
+  },
+  {
+    id: 'h30',
+    sentences: [
+      'The software update promised to make the phone battery last longer.',
+      'After installing it, many users reported that their phones felt slower.',
+      'Engineers explained that the update reduced the processor’s speed.',
+    ],
+    options: ['The company saved battery by limiting performance.', 'The phones became faster than ever before.', 'The update had no effect on the phones at all.'],
+    answer: 0,
+  },
+  {
+    id: 'h31',
+    sentences: [
+      'The wolf population in the national park had disappeared by 1930.',
+      'Without predators, the number of deer increased dramatically.',
+      'Young trees along the rivers were eaten before they could grow.',
+    ],
+    options: ['Bringing wolves back might help the trees recover.', 'The deer started hunting the remaining wolves.', 'The rivers became full of new young trees.'],
+    answer: 0,
+  },
+  {
+    id: 'h32',
+    sentences: [
+      'The student read the textbook chapter three times before the exam.',
+      'Her friend instead tested herself with practice questions each day.',
+      'On the exam, the questions required applying ideas to new situations.',
+    ],
+    options: ['The friend who practiced retrieval probably did better.', 'Both students forgot to bring a pen to the exam.', 'Reading three times guaranteed a perfect score.'],
+    answer: 0,
+  },
+  {
+    id: 'h33',
+    sentences: [
+      'A new airport was built far outside the historic city.',
+      'Hotels near the old airport soon reported fewer guests.',
+      'Meanwhile, construction began on hotels close to the new terminal.',
+    ],
+    options: ['Business moved toward the area around the new airport.', 'The old airport became busier than ever.', 'Tourists stopped traveling to the city entirely.'],
+    answer: 0,
+  },
+  {
+    id: 'h34',
+    sentences: [
+      'The farmer planted the same crop in the same field for many years.',
+      'Each year, the harvest became smaller and the soil looked poorer.',
+      'An expert advised her to grow beans there for one season.',
+    ],
+    options: ['Changing the crop could restore nutrients to the soil.', 'Beans would turn the field into a desert.', 'The expert wanted her to stop farming forever.'],
+    answer: 0,
+  },
+  {
+    id: 'h35',
+    sentences: [
+      'The detective noticed that the guard dog had not barked that night.',
+      'The thief had entered through the front door without breaking it.',
+      'Nothing valuable seemed to be missing from the house.',
+    ],
+    options: ['The visitor was probably someone the dog already knew.', 'The dog had barked loudly at the stranger.', 'The thief broke the door with a heavy tool.'],
+    answer: 0,
+  },
+  {
+    id: 'h36',
+    sentences: [
+      'The company allowed employees to work from home three days a week.',
+      'Office costs dropped, and surveys showed that workers were more satisfied.',
+      'Managers, however, worried that teamwork was becoming weaker.',
+    ],
+    options: ['They planned regular office days for team meetings.', 'They closed the company because workers were unhappy.', 'They required everyone to work at home every day.'],
+    answer: 0,
+  },
+  {
+    id: 'h37',
+    sentences: [
+      'The ship’s captain received a warning about icebergs in the area.',
+      'He decided to keep the same high speed to arrive on schedule.',
+      'That night, the lookout saw a huge shape directly ahead.',
+    ],
+    options: ['The ship was in serious danger of a collision.', 'The shape was a friendly whale waving hello.', 'The captain had slowed down hours earlier.'],
+    answer: 0,
+  },
+  {
+    id: 'h38',
+    sentences: [
+      'Children who learned two languages early often switched easily between tasks.',
+      'Researchers suspected that changing languages trained mental flexibility.',
+      'They tested adults who had learned a second language late in life.',
+    ],
+    options: ['They wanted to know if the benefit appears at any age.', 'They believed adults could never learn languages.', 'They tested the children’s parents’ eyesight instead.'],
+    answer: 0,
+  },
+  {
+    id: 'h39',
+    sentences: [
+      'The volcano had been quiet for nearly three hundred years.',
+      'Recently, scientists measured small earthquakes and rising ground beneath it.',
+      'Officials prepared evacuation plans for the nearby towns.',
+    ],
+    options: ['They feared the volcano might erupt soon.', 'They believed the volcano had become completely extinct.', 'They wanted the towns to grow larger near the volcano.'],
+    answer: 0,
+  },
+  {
+    id: 'h40',
+    sentences: [
+      'The library replaced late fees with a simple reminder system.',
+      'Many experts predicted that people would stop returning books on time.',
+      'After one year, the number of returned books actually increased.',
+    ],
+    options: ['Removing fees encouraged people to come back to the library.', 'The library lost almost all of its books.', 'Readers stopped borrowing books entirely.'],
+    answer: 0,
+  },
 ];
 

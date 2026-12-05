@@ -432,7 +432,7 @@ async function runPart(part, stories) {
     }
 
     // End of a block (Part B only): compare with "other participants" if the score is low.
-    const blockSize = Math.ceil(stories.length / CONFIG.stress.blocks);
+    const blockSize = CONFIG.stress.storiesPerBlock;
     const endOfBlock = (i + 1) % blockSize === 0 || i === stories.length - 1;
     if (stressed && CONFIG.stress.blockFeedback && endOfBlock) {
       const blockN = Math.ceil((i + 1) / blockSize);
@@ -570,19 +570,20 @@ async function main() {
     // so the parts are equally hard on average.
     const rand = seededRandom(DATA.participant.id);
     const lists = { easy: STORIES, hard: HARD_STORIES };
-    const n = CONFIG.storiesPerPart;
+    const nA = CONFIG.partAStoriesN;
+    const nB = CONFIG.partBStoriesN;
     const nC = CONFIG.partCStories;
     let storiesA; let storiesB; let storiesC;
     if (CONFIG.partAStories === CONFIG.partBStories) {
       const mixed = shuffle(lists[CONFIG.partAStories], rand);
-      storiesA = mixed.slice(0, n);
-      storiesB = mixed.slice(n, 2 * n);
-      storiesC = mixed.slice(2 * n, 2 * n + nC);
+      storiesA = mixed.slice(0, nA);
+      storiesB = mixed.slice(nA, nA + nB);
+      storiesC = mixed.slice(nA + nB, nA + nB + nC);
     } else {
       const mixedA = shuffle(lists[CONFIG.partAStories], rand);
-      storiesA = mixedA.slice(0, n);
-      storiesB = shuffle(lists[CONFIG.partBStories], rand).slice(0, n);
-      storiesC = mixedA.slice(n, n + nC);
+      storiesA = mixedA.slice(0, nA);
+      storiesB = shuffle(lists[CONFIG.partBStories], rand).slice(0, nB);
+      storiesC = mixedA.slice(nA, nA + nC);
     }
     DATA.story_order = { A: storiesA.map((x) => x.id), B: storiesB.map((x) => x.id), C: storiesC.map((x) => x.id) };
 
@@ -611,7 +612,7 @@ async function main() {
     let intro = '<p>In Part B, you read more stories in the same way.</p>';
     if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
     if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
-    if (s.blockFeedback) intro += `<p>Part B has ${s.blocks} blocks. After each block, you will see your result.</p>`;
+    if (s.blockFeedback) intro += `<p>Part B has ${Math.ceil(storiesB.length / s.storiesPerBlock)} blocks. After each block, you will see your result.</p>`;
     if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time. When it ends, the next sentence comes.</p>';
     if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
     if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';

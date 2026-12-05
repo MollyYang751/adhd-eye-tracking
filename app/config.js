@@ -18,7 +18,9 @@ const CONFIG = {
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
-  storiesPerPart: DEMO ? 3 : 9, // 3 blocks of 3 stories in each part
+  // Number of stories in each part. Part B is split into blocks of storiesPerBlock.
+  partAStoriesN: DEMO ? 3 : 12,
+  partBStoriesN: DEMO ? 3 : 12, // 4 blocks of 3
   practiceStories: 1,
   // Which stories each part uses: 'easy' (STORIES) or 'hard' (HARD_STORIES), in stories.js.
   // If both parts use the same list, it is split in two, differently for each person.
@@ -71,8 +73,8 @@ const CONFIG = {
     answerFeedbackMs: 1500,
     // Almazrouei 3) Blocks with a message at the end of each block.
     // The paper: 3 blocks x 8 questions, negative message if 3 or fewer correct (3/8 = 37.5%).
-    // Here: 3 blocks x 3 stories, negative message if this part of the answers or fewer is correct.
-    blocks: 3,
+    // Here: blocks of 3 stories, negative message if this part of the answers or fewer is correct.
+    storiesPerBlock: 3,
     blockFeedback: true,
     negativeIfCorrectAtMost: 0.375,
     blockMessageMs: 4000,
@@ -88,8 +90,10 @@ const CONFIG = {
     // Almazrouei 4) Time limit: a countdown bar on each sentence and question.
     // Time limit = this fraction of the person's own Part A time.
     countdown: true,
-    countdownFraction: 0.9,
-    sentenceMinMs: 1500,
+    countdownFraction: 1.15,
+    // 1.0 = exactly the person's normal (median) Part A speed, so about half the sentences
+    // would still run out. 1.15 = a little more than normal: tight, but most sentences fit.
+    sentenceMinMs: 2500,
     questionMinMs: 6000, // a question always gets at least 6 seconds
     // Used only if Part A has no times (for example, skipped in testing).
     fallbackMsPerChar: 55,
