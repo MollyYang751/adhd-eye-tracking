@@ -108,3 +108,4 @@ kbd { border: 1px solid #aeb3ba; border-bottom-width: 2px; border-radius: 4px; p
 .vas.untouched::-webkit-slider-thumb { opacity: 0; }
 .vas.untouched::-moz-range-thumb { opacity: 0; }
 .btn:disabled { background: #a9b3c1; border-color: #a9b3c1; cursor: not-allowed; }
+.ok-box { padding: 10px 14px; color: #1d5e2c; background: #e7f4ea; border-radius: 5px; font-weight: 600; }

@@ -158,7 +158,8 @@ async function stepWelcome() {
     <p>Thank you for helping with our class project.</p>
     <p>You will read short stories, one sentence at a time. After each story, you answer one question.</p>
     <p>The webcam follows where your eyes look on the screen. <b>The video is not saved and does not leave this computer.</b>
-       We only save numbers: where you looked, how open your eyes were, and your answers.</p>
+       We only save numbers: where you looked, how open your eyes were, and your answers.
+       At the end, these numbers are sent to the researcher.</p>
     <p>It takes about 20 minutes. You can stop at any time with the <b>End session</b> button.</p>
     <p class="note">Consent text: replace this paragraph with your class consent text.</p>`, 'I agree, start');
 }
@@ -490,7 +491,7 @@ async function stepEndQuestions() {
 }
 
 // ---------------------------------------------------------------------------
-// Saving: 4 files are downloaded to the computer.
+// Saving: the 4 files are sent to Google Drive. If that fails (or no uploadUrl), they are downloaded.
 // ---------------------------------------------------------------------------
 function toCsv(rows) {
   if (!rows.length) return '';
@@ -519,6 +520,32 @@ async function saveAll() {
   for (const [name, text, type] of files()) { download(name, text, type); await wait(400); }
 }
 
+// Sends the 4 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
+async function sendToDrive() {
+  if (!CONFIG.uploadUrl || URL_PARAMS.has('nosend')) return false;
+  const body = JSON.stringify({
+    key: CONFIG.uploadKey,
+    participant: DATA.participant.id || 'NOID',
+    files: files().map(([name, content, type]) => ({ name, content, type })),
+  });
+  const stopper = new AbortController();
+  const timer = setTimeout(() => stopper.abort(), CONFIG.uploadTimeoutMs);
+  try {
+    // text/plain: the browser sends it directly (no extra "preflight" request), which Apps Script needs.
+    const res = await fetch(CONFIG.uploadUrl, {
+      method: 'POST', body, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: stopper.signal,
+    });
+    const answer = await res.json();
+    DATA.upload = { ok: !!answer.ok, folder: answer.folder || '', error: answer.error || '' };
+    return !!answer.ok;
+  } catch (err) {
+    DATA.upload = { ok: false, error: String(err) };
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function stepDebrief(stoppedEarly) {
   Tracker.stop();
   setTopbar({ visible: false });
@@ -535,10 +562,25 @@ async function stepDebrief(stoppedEarly) {
       We wanted to see how reading changes under stress.</p>` : ''}
     ${CONFIG.stress.countdown ? '<p>In Part B, the time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
-    <p class="note">For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.</p>
-    <button class="btn" id="again">Download the files again</button></div>`;
-  document.getElementById('again').onclick = () => saveAll();
-  await saveAll();
+    <p id="save-status" class="warn-box">Sending your data... Please do not close this page yet.</p>
+    <button class="btn secondary" id="again" hidden>Download the files</button></div>`;
+  const status = document.getElementById('save-status');
+  const again = document.getElementById('again');
+  again.onclick = () => saveAll();
+  const sent = await sendToDrive();
+  if (sent) {
+    status.className = 'ok-box';
+    status.textContent = 'Data sent ✓  You can close this page now.';
+    again.textContent = 'Download a copy (not needed)';
+  } else {
+    status.className = 'note';
+    status.textContent = CONFIG.uploadUrl && !URL_PARAMS.has('nosend')
+      ? 'The data could not be sent. 4 files are now downloading instead. Please send them to the researcher.'
+      : 'For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.';
+    again.textContent = 'Download the files again';
+    await saveAll();
+  }
+  again.hidden = false;
 }
 
 // ---------------------------------------------------------------------------
