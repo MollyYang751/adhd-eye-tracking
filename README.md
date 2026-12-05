@@ -28,10 +28,10 @@ big areas, and simple gaze features.
 | 4. Calibration | Look at 9 dots, then 4 test dots measure the error. **Repeats until the error is 150 px or less** (up to 5 tries) |
 | 5. Stress rating 1 | "How stressed do you feel right now?" 0–100% |
 | 6. Practice | 1 story |
-| 7. **Part A (calm)** | 9 stories. No time limit. No feedback. |
+| 7. **Part A (calm)** | 12 stories. No time limit. No feedback. |
 | 8. Stress rating 2 | "Looking back…" about Part A, 0–100% |
 | 9. Break + calibration | 30 s rest, then the dots again |
-| 10. **Part B (stress)** | 9 other stories in 3 blocks: warning, countdown, answer feedback, block messages |
+| 10. **Part B (stress)** | 12 other stories in 4 blocks: warning, countdown, answer feedback, block messages |
 | 11. Stress rating 3 | "Looking back…" about Part B, 0–100% |
 | 11b. **Part C (calm again)** | 3 more stories, no time limit, no feedback (checks tiredness) |
 | 11c. Stress rating 4 | "Looking back…" about Part C, 0–100% |
@@ -48,9 +48,9 @@ In their study, the stress group felt much more stressed than the calm group (st
 | Their stress group | Our Part B |
 |---|---|
 | Warning: performance is being monitored | Same: "your performance in this part is being monitored and recorded" |
-| Questions with a time limit | Countdown bar on each sentence (90% of the person's own Part A speed) and question (at least 6 s) |
+| Questions with a time limit | Countdown bar on each sentence (115% of the person's own median Part A reading speed: tight, but most sentences fit) and question (at least 6 s) |
 | Feedback after each answer: grey "OK", red "wrong", red "time out" | Same: grey **OK**, red **Wrong**, red **Time out** |
-| 3 blocks of 8 questions | 3 blocks of 3 stories |
+| 3 blocks of 8 questions | 4 blocks of 3 stories |
 | After each block: 3 of 8 or fewer correct → a message comparing them with other participants; else a neutral message | Same rule (37.5% or fewer correct): "This is lower than most other participants." Else: "Please continue with the next block." |
 | Calm group: same kind of questions, no time limit, no feedback | Our Part A |
 | Stress rating 0–100%: "Looking back, how stressed did you feel…?" | Same, after Part A and after Part B (plus one at the start) |
