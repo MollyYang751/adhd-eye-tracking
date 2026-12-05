@@ -8,13 +8,14 @@
 //   showgaze=1  shows a red dot where the tracker thinks the eyes look. NEVER with participants.
 //   mouse=1     no camera: the mouse position is used as fake gaze (for testing only)
 //   skip=1      a "Skip" button on every page, for fast testing. NEVER with participants.
+//   nosend=1    do not send the data to Google Drive (only download). Use it for your own tests.
 // Example: https://mollyyang751.github.io/adhd-eye-tracking/app/?demo=1&showgaze=1
 
 const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v5-one-line',
+  version: 'v5.6-drive-upload',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -110,6 +111,14 @@ const CONFIG = {
     // EXTRA: "your results will be compared with the other students" before Part B.
     evaluationMessage: false,
   },
+
+  // ---------- Sending the data ----------
+  // At the end, the 4 files are sent to your Google Drive (see google-drive/SETUP.md).
+  // Paste your Apps Script web app address here (it ends with /exec).
+  // Empty '' = no sending: the files are only downloaded on the participant's computer.
+  uploadUrl: 'https://script.google.com/macros/s/AKfycbztY3ru3QBAx2k0EVQhVOKzoqDniZiPw1JNMH661sEglxVSvM0HPkb44iZRe2DLBMN8-g/exec',
+  uploadKey: 'adhd-study-2026', // must be the same as UPLOAD_KEY in google-drive/Code.gs
+  uploadTimeoutMs: 90000,
 
   // ---------- Breaks ----------
   breakAfterPartAMs: DEMO ? 10000 : 30000,

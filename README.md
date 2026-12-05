@@ -36,7 +36,7 @@ big areas, and simple gaze features.
 | 11b. **Part C (calm again)** | 3 more stories, no time limit, no feedback (checks tiredness) |
 | 11c. Stress rating 4 | "Looking back…" about Part C, 0–100% |
 | 12. Last question | "Did you believe the score?" |
-| 13. Debrief | Tells the truth: the comparison was not real. **4 data files download.** |
+| 13. Debrief | Tells the truth: the comparison was not real. **The 4 data files are sent to your Google Drive** (if that fails, they download). |
 
 Each story: a dot in the middle (fixes tracker drift) → 3 sentences (press **Space** for the next) →
 "What happens next?" with 3 big answer boxes.
@@ -99,7 +99,13 @@ analysis/
   make_fake_data.py  fake data for practice
 ```
 
-## Data files (4 per person, in the Downloads folder)
+## Data files (4 per person, sent to your Google Drive)
+
+At the end, the app sends the 4 files to the folder **"ADHD eye tracking data"** in your Google Drive
+(one folder per session). Setup: **[google-drive/SETUP.md](google-drive/SETUP.md)** (one time, about 5 minutes).
+If sending fails, or `uploadUrl` in `app/config.js` is empty, the files download on the participant's computer instead.
+For your own tests, add `nosend=1` to the address.
+
 
 | File | One row = | Main columns |
 |---|---|---|

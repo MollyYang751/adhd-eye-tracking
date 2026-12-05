@@ -22,7 +22,7 @@ python train.py fake_data
 
 ## 3. Your real data
 
-1. After each session, find the 4 files in the Downloads folder (for example `P01_gaze.csv`,
+1. After each session, find the 4 files in your Google Drive (folder "ADHD eye tracking data") or in the Downloads folder (for example `P01_gaze.csv`,
    `P01_sentences.csv`, `P01_answers.csv`, `P01_session.json`).
 2. Put the files of **all** people into **one** folder, for example `my_data`.
 3. Run:
