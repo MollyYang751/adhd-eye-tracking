@@ -36,7 +36,7 @@ The results are in `my_data/results/results.md`.
 
 ## 4. What the results mean
 
-**Part 1, stress check.** Did people feel more stressed after Part B than after Part A?
+**Part 1, stress check.** Did people feel more stressed after Part B than after Part A? (Ratings are 0–100%, like Almazrouei et al., 2022.)
 If not, the stress did not work, and the other results are hard to explain.
 
 **Part 2, A vs B.** For each feature, the average in Part A and Part B.

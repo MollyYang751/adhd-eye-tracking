@@ -26,25 +26,40 @@ big areas, and simple gaze features.
 | 2. About you | ID, ADHD (yes / think so / no), glasses |
 | 3. Camera check | Face in the green box |
 | 4. Calibration | Look at 9 dots, then 4 test dots measure the error |
-| 5. Stress rating 1 | "How stressed do you feel? 0 to 10" |
+| 5. Stress rating 1 | "How stressed do you feel right now?" 0–100% |
 | 6. Practice | 1 story |
-| 7. **Part A (calm)** | 10 stories. No time limit. No score. |
-| 8. Stress rating 2 | 0 to 10 |
+| 7. **Part A (calm)** | 9 stories. No time limit. No feedback. |
+| 8. Stress rating 2 | "Looking back…" about Part A, 0–100% |
 | 9. Break + calibration | 30 s rest, then the dots again |
-| 10. **Part B (stress)** | 10 other stories, with a **countdown bar** and a **fake score bar** |
-| 11. Stress rating 3 | 0 to 10 |
+| 10. **Part B (stress)** | 9 other stories in 3 blocks: warning, countdown, answer feedback, block messages |
+| 11. Stress rating 3 | "Looking back…" about Part B, 0–100% |
 | 12. Last question | "Did you believe the score?" |
-| 13. Debrief | Tells the truth about the fake score. **4 data files download.** |
+| 13. Debrief | Tells the truth: the comparison was not real. **4 data files download.** |
 
 Each story: a dot in the middle (fixes tracker drift) → 3 sentences (press **Space** for the next) →
 "What happens next?" with 3 big answer boxes.
 
-**Part B stress:**
-- **Countdown bar** at the top. The time limit is 80% of the person's *own* Part A speed, so it always feels tight.
-  When time runs out, the next sentence comes, and the top bar says "Too slow!".
-- **Fake score bar**: "Your score: 52% · Average: 84%". The score is never above 58%, on purpose.
-- More stressors are ready but turned off: mental math, sounds, "your results will be compared".
-  Turn them on in `app/config.js` (`math: true`, `sounds: true`, `evaluationMessage: true`).
+**Part B stress follows a published method:** Almazrouei, Morgan & Dror (2022), *A method to induce stress
+in human subjects in online research environments*, Behavior Research Methods 55(5), 2575–2582.
+In their study, the stress group felt much more stressed than the calm group (stress rating 73% vs 31%).
+
+| Their stress group | Our Part B |
+|---|---|
+| Warning: performance is being monitored | Same: "your performance in this part is being monitored and recorded" |
+| Questions with a time limit | Countdown bar on each sentence and question (80% of the person's own Part A speed) |
+| Feedback after each answer: grey "OK", red "wrong", red "time out" | Same: grey **OK**, red **Wrong**, red **Time out** |
+| 3 blocks of 8 questions | 3 blocks of 3 stories |
+| After each block: 3 of 8 or fewer correct → a message comparing them with other participants; else a neutral message | Same rule (37.5% or fewer correct): "This is lower than most other participants." Else: "Please continue with the next block." |
+| Calm group: same kind of questions, no time limit, no feedback | Our Part A |
+| Stress rating 0–100%: "Looking back, how stressed did you feel…?" | Same, after Part A and after Part B (plus one at the start) |
+
+Differences from the paper (say these in the report): their study compared two different groups of people;
+we compare Part A and Part B in the same person. Their tasks were math and general knowledge questions; ours are
+reading stories. They also used the STAI anxiety questionnaire; we left it out because it is copyrighted.
+The exact wording of their messages is in their supplementary file; our wording is close, but not copied.
+
+Extra stressors that are **not** in the paper are ready but turned off in `app/config.js`:
+a fake score bar, mental math, sounds, and a "your results will be compared" message.
 
 There are two story lists in `app/stories.js`: **easy** (`STORIES`) and **hard** (`HARD_STORIES`,
 TOEFL-style words, longer sentences, and 3 answers that all sound possible at first).
@@ -89,7 +104,7 @@ analysis/
 | `P01_gaze.csv` | one gaze point (~30 per second) | `t_ms`, `phase`, `part`, `story_id`, `sentence_n`, `gx`, `gy` (gaze, drift-fixed), `eye_open`, `face_x`, `face_y`, `face_w` |
 | `P01_sentences.csv` | one sentence | `part`, `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
 | `P01_answers.csv` | one question | `correct`, `rt_ms`, `timed_out` |
-| `P01_session.json` | the whole session | stress ratings, calibration error, drift checks, settings |
+| `P01_session.json` | the whole session | stress ratings (0–100), Part B block results (`blocks`), calibration error, drift checks, settings |
 
 The webcam video is **not** saved. Everything runs in the browser.
 
@@ -117,6 +132,9 @@ Blinks and head movement come from the same face model inside WebGazer.
 - With 5 people, the smallest possible p value (Wilcoxon) is 0.0625.
 
 ## References
+
+- Almazrouei, M. A., Morgan, R. M., & Dror, I. E. (2022). A method to induce stress in human subjects in online
+  research environments. *Behavior Research Methods, 55*(5), 2575–2582. https://doi.org/10.3758/s13428-022-01915-3
 
 - Hutt, S., Wong, A., Papoutsaki, A., Baker, R. S., Gold, J. I., & Mills, C. (2023). Webcam-based eye tracking
   to detect mind wandering and comprehension errors. *Behavior Research Methods, 56*, 1–17.

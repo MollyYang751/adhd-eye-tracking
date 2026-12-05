@@ -6,7 +6,7 @@ Use:
 It reads my_data/features.csv (made by features.py) and writes results to my_data/results/.
 
 What it does:
-  1. Stress check: did people feel more stressed after Part B? (their 0-10 ratings)
+  1. Stress check: did people feel more stressed after Part B? (their 0-100 ratings)
   2. Simple comparison: for each feature, each person's average in A vs B.
   3. AI model: can the eye features tell "calm" (A) from "stress" (B)?
      - Models: logistic regression and random forest (simple and well known).
@@ -53,7 +53,7 @@ def per_person_z(df, cols):
 
 def stress_check(df, lines):
     r = df.groupby("participant")[["rating_start", "rating_after_A", "rating_after_B"]].first()
-    lines.append("## 1. Stress check (0-10 ratings)\n")
+    lines.append("## 1. Stress check (0-100 ratings; very old sessions used 0-10)\n")
     lines.append(r.to_string() + "\n")
     lines.append(f"Average: start {r.rating_start.mean():.1f}, after A {r.rating_after_A.mean():.1f}, after B {r.rating_after_B.mean():.1f}")
     diff = (r.rating_after_B - r.rating_after_A).dropna()

@@ -31,6 +31,7 @@ const DATA = {
   sentences: [], // one row per sentence screen
   answers: [], // one row per question
   math: [],
+  blocks: [], // Part B block results and which message was shown
   events: [],
   end_questions: {},
   config: CONFIG,
@@ -256,15 +257,26 @@ async function stepCalibration(name) {
   if (r.value === 'again') return stepCalibration(name);
 }
 
+// Stress rating 0-100% (VAS), like Almazrouei et al. (2022).
+// 'start' asks about now; after a part it asks "looking back" about that part, like the paper.
 async function stepStressRating(when) {
   Tracker.setContext({ phase: `rating_${when}`, part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  const buttons = Array.from({ length: 11 }, (_, i) => `<button class="scale-btn" data-value="${i}">${i}</button>`).join('');
-  show(`<div class="page"><h1>How stressed do you feel right now?</h1>
-    <div class="scale">${buttons}</div>
-    <div class="scale-labels"><span>0 = not at all</span><span>10 = extremely</span></div></div>`);
-  const r = await waitFor({ clicks: '.scale-btn' });
-  DATA.ratings.push({ when, stress: r.value === undefined ? null : Number(r.value), t_ms: r.t_ms });
+  const partName = { after_A: 'Part A', after_B: 'Part B' }[when];
+  const question = partName
+    ? `Looking back, how stressed did you feel while reading the stories in ${partName}?`
+    : 'How stressed do you feel right now?';
+  show(`<div class="page"><h1>${question}</h1>
+    <input type="range" id="vas" class="vas untouched" min="0" max="100" step="1" value="50">
+    <div class="scale-labels"><span>0% = not stressed at all</span><span>100% = extremely stressed</span></div>
+    <p class="note">Click on the line to answer.</p>
+    <button class="btn" id="vas-next" disabled>Next</button></div>`);
+  const vas = document.getElementById('vas');
+  const next = document.getElementById('vas-next');
+  vas.addEventListener('input', () => { vas.classList.remove('untouched'); next.disabled = false; });
+  const r = await waitFor({ clicks: '#vas-next' });
+  const touched = !vas.classList.contains('untouched');
+  DATA.ratings.push({ when, stress: touched ? Number(vas.value) : null, scale: '0-100', question, t_ms: r.t_ms });
 }
 
 // Place the sentence on one line, as big as possible.
@@ -354,7 +366,7 @@ async function runPart(part, stories) {
       DATA.sentences.push(row);
       if (r.type === 'timeout') {
         if (CONFIG.stress.sounds) Sound.buzz();
-        setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: `<span class="flag">Too slow!</span>${rightText()}` });
+        setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: `<span class="flag">Time out</span>${rightText()}` });
       }
     }
 
@@ -381,16 +393,37 @@ async function runPart(part, stories) {
     DATA.answers.push(ans);
     partAnswers.push(ans);
 
-    // 1 second between stories. In Part B the top bar shows feedback.
+    // After each answer. Part B: feedback like Almazrouei et al. (2022): grey "OK", red "Wrong", red "Time out".
     Tracker.setContext({ phase: 'feedback', part, story_id: story.id, sentence_n: '' });
-    let feedback = '';
-    if (stressed) {
-      feedback = ans.timed_out ? '<span class="flag">Too slow!</span>' : ans.correct ? '<span class="flag">Correct, but slower than most people.</span>' : '<span class="flag">Wrong.</span>';
-      if ((ans.timed_out || !ans.correct) && CONFIG.stress.sounds) Sound.buzz();
+    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: rightText() });
+    if (stressed && CONFIG.stress.answerFeedback) {
+      const fb = ans.timed_out ? ['Time out', 'fb-bad'] : ans.correct ? ['OK', 'fb-ok'] : ['Wrong', 'fb-bad'];
+      if (fb[1] === 'fb-bad' && CONFIG.stress.sounds) Sound.buzz();
+      show(`<div class="sentence-wrap"><p class="fb ${fb[1]}">${fb[0]}</p></div>`);
+      await pause(CONFIG.stress.answerFeedbackMs);
+    } else {
+      show('<div class="sentence-wrap"><p class="next">Next story…</p></div>');
+      await pause(1000);
     }
-    setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: feedback + rightText() });
-    show('<div class="sentence-wrap"><p class="next">Next story…</p></div>');
-    await pause(1000);
+
+    // End of a block (Part B only): compare with "other participants" if the score is low.
+    const blockSize = Math.ceil(stories.length / CONFIG.stress.blocks);
+    const endOfBlock = (i + 1) % blockSize === 0 || i === stories.length - 1;
+    if (stressed && CONFIG.stress.blockFeedback && endOfBlock) {
+      const blockN = Math.ceil((i + 1) / blockSize);
+      const blockAnswers = partAnswers.slice(-((i % blockSize) + 1));
+      const nCorrect = blockAnswers.filter((a) => a.correct).length;
+      const negative = nCorrect <= CONFIG.stress.negativeIfCorrectAtMost * blockAnswers.length;
+      Tracker.setContext({ phase: 'block_message', part, story_id: '', sentence_n: '' });
+      setTopbar({ visible: false });
+      DATA.blocks.push({ part, block: blockN, correct: nCorrect, of: blockAnswers.length, negative_message: negative ? 1 : 0, t_ms: now() });
+      show(negative
+        ? `<div class="page center"><h1 class="fb-bad">Block ${blockN} finished</h1>
+            <p class="big-msg">You answered ${nCorrect} of ${blockAnswers.length} correctly.</p>
+            <p class="big-msg"><b>This is lower than most other participants.</b></p></div>`
+        : `<div class="page center"><h1>Block ${blockN} finished</h1><p class="big-msg">Please continue with the next block.</p></div>`);
+      await pause(CONFIG.stress.blockMessageMs);
+    }
   }
   logEvent('part_end', { part });
 }
@@ -472,6 +505,9 @@ async function stepDebrief(stoppedEarly) {
   screen.innerHTML = `<div class="page"><h1>Thank you!</h1>
     ${usedFake ? `<p><b>Important:</b> the score in Part B was <b>not real</b>. Everyone saw a score below average, on purpose.
       We wanted to see how reading changes under stress. Your real reading was fine.</p>` : ''}
+    ${CONFIG.stress.blockFeedback ? `<p><b>Important:</b> in Part B, the message "lower than most other participants" was <b>not a real comparison</b>.
+      It was shown to everyone who got few answers right, on purpose. Nobody was really monitoring you.
+      We wanted to see how reading changes under stress.</p>` : ''}
     ${CONFIG.stress.countdown ? '<p>In Part B, the time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
     <p class="note">For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.</p>
@@ -545,6 +581,9 @@ async function main() {
 
     const s = CONFIG.stress;
     let intro = '<p>In Part B, you read more stories in the same way.</p>';
+    if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
+    if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
+    if (s.blockFeedback) intro += `<p>Part B has ${s.blocks} blocks. After each block, you will see your result.</p>`;
     if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time. When it ends, the next sentence comes.</p>';
     if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
     if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';
