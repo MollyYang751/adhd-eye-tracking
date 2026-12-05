@@ -262,7 +262,7 @@ async function stepCalibration(name) {
 async function stepStressRating(when) {
   Tracker.setContext({ phase: `rating_${when}`, part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  const partName = { after_A: 'Part A', after_B: 'Part B' }[when];
+  const partName = { after_A: 'Part A', after_B: 'Part B', after_C: 'Part C' }[when];
   const question = partName
     ? `Looking back, how stressed did you feel while reading the stories in ${partName}?`
     : 'How stressed do you feel right now?';
@@ -541,22 +541,25 @@ async function main() {
     await stepAboutYou();
     logEvent('participant', DATA.participant);
 
-    // Split the stories into Part A and Part B, mixed differently for each person,
-    // so the two parts are equally hard on average.
+    // Split the stories into Part A, Part B and Part C, mixed differently for each person,
+    // so the parts are equally hard on average.
     const rand = seededRandom(DATA.participant.id);
     const lists = { easy: STORIES, hard: HARD_STORIES };
     const n = CONFIG.storiesPerPart;
-    let storiesA; let storiesB;
+    const nC = CONFIG.partCStories;
+    let storiesA; let storiesB; let storiesC;
     if (CONFIG.partAStories === CONFIG.partBStories) {
       const mixed = shuffle(lists[CONFIG.partAStories], rand);
-      const half = Math.min(n, Math.floor(mixed.length / 2));
-      storiesA = mixed.slice(0, half);
-      storiesB = mixed.slice(half, 2 * half);
+      storiesA = mixed.slice(0, n);
+      storiesB = mixed.slice(n, 2 * n);
+      storiesC = mixed.slice(2 * n, 2 * n + nC);
     } else {
-      storiesA = shuffle(lists[CONFIG.partAStories], rand).slice(0, n);
+      const mixedA = shuffle(lists[CONFIG.partAStories], rand);
+      storiesA = mixedA.slice(0, n);
       storiesB = shuffle(lists[CONFIG.partBStories], rand).slice(0, n);
+      storiesC = mixedA.slice(n, n + nC);
     }
-    DATA.story_order = { A: storiesA.map((s) => s.id), B: storiesB.map((s) => s.id) };
+    DATA.story_order = { A: storiesA.map((x) => x.id), B: storiesB.map((x) => x.id), C: storiesC.map((x) => x.id) };
 
     await stepCamera();
     await stepCalibration('1');
@@ -591,6 +594,15 @@ async function main() {
     if (s.math) await stepMath();
     await runPart('B', storiesB);
     await stepStressRating('after_B');
+
+    // Part C: calm again, like Part A.
+    if (storiesC.length) {
+      setTopbar({ visible: false });
+      await page('Part C', `<p>The last part. <b>There is no time limit and no score now.</b></p>
+        <p>Take your time and read normally, like in Part A.</p>`, 'Start Part C');
+      await runPart('C', storiesC);
+      await stepStressRating('after_C');
+    }
     await stepEndQuestions();
     await stepDebrief(false);
   } catch (error) {
