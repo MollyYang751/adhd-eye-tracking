@@ -18,7 +18,7 @@ With **one short sentence in the middle, in big letters**, we only ask:
 Hutt et al. (2023, *Behavior Research Methods*) used the same idea: one sentence per screen,
 big areas, and simple gaze features.
 
-## The session (about 25 to 35 minutes)
+## The session (about 30 to 35 minutes)
 
 | Step | What happens |
 |---|---|
@@ -113,6 +113,17 @@ At the end, the app sends the 5 files to the folder **"ADHD eye tracking data"**
 (one folder per session). Setup: **[google-drive/SETUP.md](google-drive/SETUP.md)** (one time, about 5 minutes).
 If sending fails, or `uploadUrl` in `app/config.js` is empty, the files download on the participant's computer instead.
 For your own tests, add `nosend=1` to the address.
+
+**Local copy and safety copy:**
+- At the end, the 5 files are **also downloaded** on the participant's computer, even when sending worked
+  (`alwaysDownload` in `app/config.js`).
+- During the study, the data is saved **in the browser** after every story (IndexedDB).
+  Closing or reloading the page first asks "Leave site?".
+- If someone closes the page early anyway, the next time the study page is opened **on the same computer and browser**,
+  it shows "Unfinished session found" with **Send to the researcher** / **Download the files**.
+  These files are named `P01_unfinished_...`.
+- A web page cannot download files by itself at the moment the page is closed (browsers block this),
+  so the unfinished data is only recovered when the page is opened again on that computer.
 
 
 | File | One row = | Main columns |
