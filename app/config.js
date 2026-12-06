@@ -15,7 +15,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6-five-parts',
+  version: 'v6.1-distraction',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -29,6 +29,8 @@ const CONFIG = {
   storyList: 'hard',
   // A short break after each part (not after the last). Lets stress from a stress part go down.
   breakBetweenPartsMs: DEMO ? 5000 : 20000,
+  // After each part, also ask "how distracted were you?" (0-100%), on its own page after the stress rating.
+  distractionRating: true,
   // Calibrate again after this part (in the middle of the session). 0 = never.
   recalibrateAfterPart: 3,
 

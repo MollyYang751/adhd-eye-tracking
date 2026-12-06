@@ -34,7 +34,7 @@ big areas, and simple gaze features.
 | 10. Calibration again | The dots again, in the middle of the session |
 | 11. **Part 4 (stress, B2)** | 12 stories, like Part 2 |
 | 12. **Part 5 (calm, A3)** | 12 stories, like Part 1 |
-| After each part | "Looking back, how stressed did you feel…?" 0–100%, then a 20 s break |
+| After each part | "Looking back, how stressed did you feel…?" 0–100%, then "Looking back, how distracted were you…?" 0–100% (0 = fully focused, 100 = mind on other things all the time), then a 20 s break |
 | 13. Last question | "Did you believe the score?" |
 | 14. Debrief | Tells the truth: the comparison was not real. **The 4 data files are sent to your Google Drive** (if that fails, they download). |
 
@@ -120,7 +120,7 @@ For your own tests, add `nosend=1` to the address.
 | `P01_gaze.csv` | one gaze point (~30 per second) | `t_ms`, `phase`, `part`, `story_id`, `sentence_n`, `gx`, `gy` (gaze, drift-fixed), `eye_open`, `face_x`, `face_y`, `face_w` |
 | `P01_sentences.csv` | one sentence | `part` (A1, B1, A2, B2, A3; A = calm, B = stress), `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
 | `P01_answers.csv` | one question | `correct`, `rt_ms`, `timed_out` |
-| `P01_session.json` | the whole session | stress ratings (0–100: start, after_A1, after_B1, after_A2, after_B2, after_A3), stress part block results (`blocks`), `parts`, `story_order`, calibration error, drift checks, settings |
+| `P01_session.json` | the whole session | stress ratings (0–100: start, after_A1, after_B1, after_A2, after_B2, after_A3), distraction ratings (`distraction`: after each part, 0–100), stress part block results (`blocks`), `parts`, `story_order`, calibration error, drift checks, settings |
 
 The webcam video is **not** saved. Everything runs in the browser.
 
@@ -141,6 +141,7 @@ Blinks and head movement come from the same face model inside WebGazer.
 
 ## How the analysis uses the 5 parts
 
+- **Self-report:** stress and distraction ratings after each part, stress parts vs calm parts.
 - **Calm vs stress:** all calm parts (A1, A2, A3) against both stress parts (B1, B2).
 - **Recovery:** B1 vs A2 and B2 vs A3. If the eyes go **back to normal** in the next calm part, the change was probably **stress**.
 - **Tiredness:** A1 vs A3 (both calm, start and end). If they are similar, tiredness did not change the eyes much.
@@ -170,6 +171,7 @@ Write this rule in your report as decided **before** looking at the results. Do 
 - People do the study at home alone, so light and posture are not controlled (see the exclusion rule).
 - With 5 people, the smallest possible p value (Wilcoxon) is 0.0625. 6 or more people are better.
 - The stress method is adapted from Almazrouei et al. (2022), not copied (see the table above).
+- The distraction rating is a simple self-made question ("Looking back, how distracted were you…?"), not a validated scale. People may not notice all of their mind wandering.
 
 ## References
 

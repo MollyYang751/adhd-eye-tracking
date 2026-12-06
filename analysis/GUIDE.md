@@ -39,6 +39,10 @@ The results are in `my_data/results/results.md`.
 **Part 1, stress check.** Did people feel more stressed after the stress parts (B1, B2) than after the calm parts (A1, A2, A3)? (Ratings are 0–100%, like Almazrouei et al., 2022.)
 If not, the stress did not work, and the other results are hard to explain.
 
+**Part 1b, distraction check.** After each part, people said how distracted they were (0–100%).
+Did they feel more distracted in the stress parts? This also helps explain the eye features: for example,
+less time on the sentence together with a high distraction rating.
+
 **Exclusion rule (first).** `features.py` removes anyone whose final calibration error is above
 200 px. The removed people are listed in `my_data/excluded.csv` and at the top of the results.
 This rule was set before data collection. Do not change it after you see the results.
