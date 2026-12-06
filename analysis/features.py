@@ -28,6 +28,10 @@ MARGIN_X = 150  # pixels left and right
 MARGIN_Y = 120  # pixels above and below
 # A blink = eye openness below this part of the person's normal openness.
 BLINK_LEVEL = 0.65
+# Word level: a word counts as "reached" if a gaze point falls inside the word box, made bigger by
+# WORD_MARGIN_X left and right (and MARGIN_Y above and below). Webcam gaze is off by about 150 px,
+# so this is coarse: about 1-2 words. Use it for "how much of the sentence did the eyes cover".
+WORD_MARGIN_X = 40
 # EXCLUSION RULE (decided BEFORE looking at results):
 # a person is removed if the final calibration error is above this, in any calibration round.
 MAX_CALIBRATION_ERROR_PX = 200
@@ -58,7 +62,7 @@ def blink_count(eye_open, normal):
     return int(np.sum(closed[1:] & ~closed[:-1]) + (1 if closed[0] else 0))
 
 
-def sentence_features(g, s, screen_w, screen_h, normal_eye):
+def sentence_features(g, s, screen_w, screen_h, normal_eye, words=None):
     """Features for one sentence. g = gaze rows during the sentence, s = the sentence row."""
     f = {}
     f["duration_s"] = s["duration_ms"] / 1000
@@ -92,6 +96,18 @@ def sentence_features(g, s, screen_w, screen_h, normal_eye):
     f["jump_size"] = np.median(steps) if len(steps) else np.nan
     f["big_jumps_per_s"] = np.sum(steps > 300) / max(0.2, f["duration_s"])
 
+    # 2b) Words (only if the words file exists): compare the words with where the eyes look.
+    if words is not None and len(words):
+        reached, on_word = [], np.zeros(len(x), dtype=bool)
+        for _, w in words.iterrows():
+            inside = ((x > w["left"] - WORD_MARGIN_X) & (x < w["right"] + WORD_MARGIN_X)
+                      & (y > w["top"] - MARGIN_Y) & (y < w["bottom"] + MARGIN_Y))
+            reached.append(inside.any())
+            on_word |= inside
+        f["words_reached"] = np.mean(reached)  # part of the words that got at least one gaze point
+        f["last_word_reached"] = float(reached[-1])  # 1 = the eyes got to the end of the sentence
+        f["on_words"] = on_word.mean()  # part of the time the gaze is on (or near) a word
+
     # 3) Eyes and head (from the same face model)
     eye = pd.to_numeric(g["eye_open"], errors="coerce")
     f["eye_open"] = eye.mean() / normal_eye if normal_eye else np.nan  # 1 = normal for this person
@@ -115,6 +131,8 @@ def person_features(folder, pid):
     # The person's normal eye openness (median over the whole session)
     normal_eye = pd.to_numeric(gaze["eye_open"], errors="coerce").median()
 
+    words_file = folder / f"{pid}_words.csv"
+    all_words = pd.read_csv(words_file) if words_file.exists() else None
     rows = []
     real_parts = sent["part"].astype(str).str.match(r"^[ABC]\d?$")  # leaves out "practice"
     for _, s in sent[real_parts].iterrows():
@@ -132,7 +150,11 @@ def person_features(folder, pid):
         row.update({f"rating_{when}": value for when, value in ratings.items()})
         # One column per distraction rating: distraction_after_A1, distraction_after_B1, ...
         row.update({f"distraction_{when}": value for when, value in distraction.items()})
-        row.update(sentence_features(g, s, screen_w, screen_h, normal_eye))
+        w = None
+        if all_words is not None:
+            w = all_words[(all_words["part"] == s["part"]) & (all_words["story_id"] == s["story_id"])
+                          & (all_words["sentence_n"] == s["sentence_n"])].sort_values("word_n")
+        row.update(sentence_features(g, s, screen_w, screen_h, normal_eye, w))
         rows.append(row)
     return rows
 

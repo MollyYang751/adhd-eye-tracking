@@ -32,6 +32,7 @@ const DATA = {
   calibrations: [],
   drift: [],
   sentences: [], // one row per sentence screen
+  words: [], // one row per word: where it was on the screen (pixels)
   answers: [], // one row per question
   math: [],
   blocks: [], // stress part block results and which message was shown
@@ -100,6 +101,26 @@ function show(html) { screen.innerHTML = html + skipButton(); screen.scrollTop =
 async function page(title, html, button = 'Next') {
   show(`<div class="page"><h1>${title}</h1>${html}<button class="btn" data-value="next">${button}</button></div>`);
   return waitFor({ clicks: '.btn', keys: [] });
+}
+
+// Monitoring notice before each stress part (Almazrouei et al., 2022): alone on the screen,
+// big and red, and the button only works after monitoringNoticeMs, so nobody can skip it.
+async function stepMonitoringNotice(part) {
+  Tracker.setContext({ phase: 'monitoring_notice', part: part.code, story_id: '', sentence_n: '' });
+  setTopbar({ visible: false });
+  show(`<div class="monitor-notice"><div class="monitor-icon" aria-hidden="true">!</div>
+    <h1>Your performance in ${part.label} is being<br>monitored and recorded.</h1>
+    <ul class="monitor-list">
+      <li>Your behavior will be <b>monitored by the researcher</b>.</li>
+      <li>Your responses will be <b>recorded</b>.</li>
+      <li>Your speed and your answers will be <b>checked</b>.</li>
+    </ul>
+    <button class="btn" id="notice-ok" disabled>I understand</button></div>`);
+  const ok = document.getElementById('notice-ok');
+  await pause(CONFIG.stress.monitoringNoticeMs);
+  ok.disabled = false;
+  await waitFor({ clicks: '#notice-ok' });
+  logEvent('monitoring_notice', { part: part.code });
 }
 
 // The thin bar at the top. Same place in calm and stress parts, so the screen looks the same.
@@ -387,11 +408,18 @@ async function runPart(part, stories, label = 'Practice') {
     // The 3 sentences, one screen each.
     for (let n = 0; n < story.sentences.length; n++) {
       const text = story.sentences[n];
-      show(`<div class="sentence-wrap"><p class="sentence" id="sentence">${esc(text)}</p></div>
+      // Each word is in its own <span>, so we can save where every word is on the screen.
+      const words = text.split(' ');
+      show(`<div class="sentence-wrap"><p class="sentence" id="sentence">${words.map((w) => `<span class="w">${esc(w)}</span>`).join(' ')}</p></div>
             <p class="hint">Press <kbd>Space</kbd> for the next sentence</p>`);
       const el = document.getElementById('sentence');
       const fontPx = fitSentence(el);
       const box = el.getBoundingClientRect(); // area of interest (AOI) for the analysis
+      [...el.querySelectorAll('.w')].forEach((w, k) => {
+        const b = w.getBoundingClientRect();
+        DATA.words.push({ participant: DATA.participant.id, part, story_id: story.id, sentence_n: n + 1, word_n: k + 1, word: words[k],
+          left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) });
+      });
       const limitMs = limits ? Math.max(CONFIG.stress.sentenceMinMs, CONFIG.stress.countdownFraction * limits.msPerChar * text.length) : 0;
       Tracker.setContext({ phase: 'sentence', part, story_id: story.id, sentence_n: n + 1 });
       const t0 = now();
@@ -506,7 +534,7 @@ async function stepEndQuestions() {
 }
 
 // ---------------------------------------------------------------------------
-// Saving: the 4 files are sent to Google Drive. If that fails (or no uploadUrl), they are downloaded.
+// Saving: the 5 files are sent to Google Drive. If that fails (or no uploadUrl), they are downloaded.
 // ---------------------------------------------------------------------------
 function toCsv(rows) {
   if (!rows.length) return '';
@@ -528,14 +556,15 @@ function files() {
     [`${id}_gaze.csv`, Tracker.csv(), 'text/csv'],
     [`${id}_sentences.csv`, toCsv(DATA.sentences), 'text/csv'],
     [`${id}_answers.csv`, toCsv(DATA.answers), 'text/csv'],
-    [`${id}_session.json`, JSON.stringify(DATA, null, 1), 'application/json'],
+    [`${id}_words.csv`, toCsv(DATA.words), 'text/csv'],
+    [`${id}_session.json`, JSON.stringify({ ...DATA, words: undefined }, null, 1), 'application/json'],
   ];
 }
 async function saveAll() {
   for (const [name, text, type] of files()) { download(name, text, type); await wait(400); }
 }
 
-// Sends the 4 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
+// Sends the 5 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
 async function sendToDrive() {
   if (!CONFIG.uploadUrl || URL_PARAMS.has('nosend')) return false;
   const body = JSON.stringify({
@@ -573,8 +602,10 @@ async function stepDebrief(stoppedEarly) {
     ${usedFake ? `<p><b>Important:</b> the score in the parts with a time limit was <b>not real</b>. Everyone saw a score below average, on purpose.
       We wanted to see how reading changes under stress. Your real reading was fine.</p>` : ''}
     ${CONFIG.stress.blockFeedback ? `<p><b>Important:</b> in the parts with a time limit, the message "lower than most other participants" was <b>not a real comparison</b>.
-      It was shown to everyone who got few answers right, on purpose. Nobody was really monitoring you.
+      It was shown to everyone who got few answers right, on purpose.
       We wanted to see how reading changes under stress.</p>` : ''}
+    ${CONFIG.stress.monitoringWarning ? `<p><b>Important:</b> the messages "your behavior will be monitored by the researcher" were part of the stress, on purpose.
+      <b>Nobody watched you live.</b> Only the numbers (gaze points, times and answers) are saved, and the researcher looks at them later, without video.</p>` : ''}
     ${CONFIG.stress.countdown ? '<p>The time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
     <p id="save-status" class="warn-box">Sending your data... Please do not close this page yet.</p>
@@ -590,8 +621,8 @@ async function stepDebrief(stoppedEarly) {
   } else {
     status.className = 'note';
     status.textContent = CONFIG.uploadUrl && !URL_PARAMS.has('nosend')
-      ? 'The data could not be sent. 4 files are now downloading instead. Please send them to the researcher.'
-      : 'For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.';
+      ? 'The data could not be sent. 5 files are now downloading instead. Please send them to the researcher.'
+      : 'For the researcher: 5 files are now downloading (gaze, sentences, answers, words, session). Check the Downloads folder.';
     again.textContent = 'Download the files again';
     await saveAll();
   }
@@ -664,7 +695,10 @@ async function main() {
       }
       if (part.type === 'stress') {
         let intro = `<p>In ${part.label}, you read more stories in the same way.</p>`;
-        if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
+        if (s.monitoringWarning) {
+          await stepMonitoringNotice(part);
+          intro = '<p class="warn-box"><b>Remember: your performance in this part is being monitored and recorded.</b></p>' + intro;
+        }
         if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
         const nBlocks = Math.ceil(part.stories.length / s.storiesPerBlock);
         if (s.blockFeedback) intro += `<p>This part has ${nBlocks} ${nBlocks === 1 ? 'block' : 'blocks'}. After each block, you will see your result.</p>`;

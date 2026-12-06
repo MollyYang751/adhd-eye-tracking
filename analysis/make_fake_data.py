@@ -16,7 +16,7 @@ W, H = 1440, 900
 
 
 def one_person(pid, rng, folder):
-    gaze, sents, t = [], [], 1000.0
+    gaze, sents, words, t = [], [], [], 1000.0
     stress_effect = rng.uniform(0.3, 1.0)  # how much stress changes this person
     for part in ["A1", "B1", "A2", "B2", "A3"]:
         stressed = part.startswith("B")
@@ -48,6 +48,12 @@ def one_person(pid, rng, folder):
                               "t_start_ms": round(t0, 1), "t_end_ms": round(t, 1), "duration_ms": round(t - t0), "time_limit_ms": 0,
                               "timed_out": 0, "skipped": 0, "font_px": 56,
                               "box_left": round(box[0]), "box_top": round(box[1]), "box_right": round(box[2]), "box_bottom": round(box[3])})
+                n_words = max(3, chars // 6)
+                for k in range(n_words):  # fake words: equal pieces of the sentence box
+                    left = box[0] + k * width / n_words
+                    words.append({"participant": pid, "part": part, "story_id": story, "sentence_n": n, "word_n": k + 1,
+                                  "word": f"w{k + 1}", "left": round(left), "top": round(box[1]),
+                                  "right": round(left + width / n_words - 10), "bottom": round(box[3])})
                 t += 200
             t += 3000
     a = int(rng.integers(10, 35))  # 0-100 stress scale
@@ -61,6 +67,7 @@ def one_person(pid, rng, folder):
                "fake_data": True}
     pd.DataFrame(gaze).to_csv(folder / f"{pid}_gaze.csv", index=False)
     pd.DataFrame(sents).to_csv(folder / f"{pid}_sentences.csv", index=False)
+    pd.DataFrame(words).to_csv(folder / f"{pid}_words.csv", index=False)
     (folder / f"{pid}_session.json").write_text(json.dumps(session))
 
 
