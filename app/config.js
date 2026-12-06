@@ -15,7 +15,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6.3-words',
+  version: 'v6.4-local-backup',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -126,5 +126,7 @@ const CONFIG = {
   uploadUrl: 'https://script.google.com/macros/s/AKfycbztY3ru3QBAx2k0EVQhVOKzoqDniZiPw1JNMH661sEglxVSvM0HPkb44iZRe2DLBMN8-g/exec',
   uploadKey: 'adhd-study-2026', // must be the same as UPLOAD_KEY in google-drive/Code.gs
   uploadTimeoutMs: 90000,
+  // Also download the 5 files on the participant's computer at the end, even when sending worked.
+  alwaysDownload: true,
 
 };

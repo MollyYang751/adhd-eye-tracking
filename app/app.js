@@ -177,14 +177,40 @@ const median = (v) => { const s = v.filter(Number.isFinite).sort((a, b) => a - b
 // ---------------------------------------------------------------------------
 // Steps
 // ---------------------------------------------------------------------------
+// If an earlier session on this computer did not finish, offer its data first.
+async function stepRecover() {
+  const left = await Backup.unfinished();
+  for (const r of left) {
+    const when = new Date(r.started_at).toLocaleString();
+    show(`<div class="page"><h1>Unfinished session found</h1>
+      <p class="warn-box">The session of <b>${esc(r.id)}</b> (started ${esc(when)}) did not finish. Its data is still saved on this computer.</p>
+      <p>Please send it to the researcher, or download it.</p>
+      <div class="row"><button class="btn" id="rec-send">Send to the researcher</button>
+      <button class="btn secondary" id="rec-dl">Download the files</button>
+      <button class="btn secondary" id="rec-skip">Skip</button></div>
+      <p id="rec-msg" class="note"></p></div>`);
+    const msg = document.getElementById('rec-msg');
+    for (;;) {
+      const c = await waitFor({ clicks: '#rec-send, #rec-dl, #rec-skip' });
+      const id = c.el ? c.el.id : 'rec-skip';
+      if (id === 'rec-skip') break;
+      if (id === 'rec-dl') { await saveAll(r.files); Backup.remove(Backup.keyOf(r)); msg.textContent = 'Downloaded ✓ (check the Downloads folder). Click Skip to continue.'; continue; }
+      msg.textContent = 'Sending...';
+      const ok = await sendToDrive(r.files, `${r.id}_unfinished`);
+      if (ok) { Backup.remove(Backup.keyOf(r)); msg.textContent = 'Sent ✓  Click Skip to continue.'; } else { msg.textContent = 'Could not send. Please download the files instead.'; }
+    }
+  }
+}
+
 async function stepWelcome() {
+  await stepRecover();
   await page('Reading study', `
     <p>Thank you for helping with our class project.</p>
     <p>You will read short stories, one sentence at a time. After each story, you answer one question.</p>
     <p>The webcam follows where your eyes look on the screen. <b>The video is not saved and does not leave this computer.</b>
        We only save numbers: where you looked, how open your eyes were, and your answers.
-       At the end, these numbers are sent to the researcher.</p>
-    <p>It takes about 20 minutes. You can stop at any time with the <b>End session</b> button.</p>
+       At the end, these numbers are sent to the researcher. A copy is also kept on this computer.</p>
+    <p>It takes about 30 to 35 minutes. You can stop at any time with the <b>End session</b> button.</p>
     <p class="note">Consent text: replace this paragraph with your class consent text.</p>`, 'I agree, start');
 }
 
@@ -475,6 +501,8 @@ async function runPart(part, stories, label = 'Practice') {
       await pause(1000);
     }
 
+    Backup.save(); // safety copy in this browser, after every story
+
     // End of a block (stress parts only): compare with "other participants" if the score is low.
     const blockSize = CONFIG.stress.storiesPerBlock;
     const endOfBlock = (i + 1) % blockSize === 0 || i === stories.length - 1;
@@ -548,8 +576,8 @@ function download(name, text, type = 'text/csv') {
   a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
 }
-function files() {
-  const id = DATA.participant.id || 'NOID';
+function files(prefix = '') {
+  const id = (DATA.participant.id || 'NOID') + prefix;
   DATA.ended_at = new Date().toISOString();
   DATA.tracker = Tracker.info();
   return [
@@ -560,17 +588,68 @@ function files() {
     [`${id}_session.json`, JSON.stringify({ ...DATA, words: undefined }, null, 1), 'application/json'],
   ];
 }
-async function saveAll() {
-  for (const [name, text, type] of files()) { download(name, text, type); await wait(400); }
+async function saveAll(list = files()) {
+  for (const [name, text, type] of list) { download(name, text, type); await wait(400); }
 }
 
+// ---------------------------------------------------------------------------
+// Safety copy in this browser (IndexedDB). It is updated after every story.
+// If the person closes the page early, the data is still here. The next time this
+// study page is opened on this computer, the welcome page offers to download or send it.
+// ---------------------------------------------------------------------------
+const Backup = (function () {
+  const DB = 'adhd-eye-tracking'; const STORE = 'sessions';
+  const open = () => new Promise((resolve, reject) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+  async function run(mode, fn) {
+    try {
+      const db = await open();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        const out = fn(tx.objectStore(STORE));
+        tx.oncomplete = () => resolve(out && out.result);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn('Backup not available:', err);
+      return null;
+    }
+  }
+  const key = () => `${DATA.participant.id || 'NOID'}_${DATA.started_at}`;
+  return {
+    // Saves the files now (named P01_unfinished_...). Removed when the session ends normally.
+    save: () => run('readwrite', (st) => st.put({
+      id: DATA.participant.id || 'NOID', started_at: DATA.started_at, saved_at: new Date().toISOString(),
+      finished: false, files: files('_unfinished') }, key())),
+    unfinished: async () => {
+      const rows = await run('readonly', (st) => st.getAll());
+      return (rows || []).filter((r) => !r.finished);
+    },
+    remove: (k = key()) => run('readwrite', (st) => st.delete(k)),
+    keyOf: (r) => `${r.id}_${r.started_at}`,
+  };
+}());
+
+// While the study runs, closing or reloading the page asks "Leave site?" first.
+let sessionRunning = false;
+window.addEventListener('beforeunload', (e) => {
+  if (!sessionRunning) return;
+  Backup.save();
+  e.preventDefault();
+  e.returnValue = '';
+});
+
 // Sends the 5 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
-async function sendToDrive() {
+async function sendToDrive(list = files(), participant = DATA.participant.id || 'NOID') {
   if (!CONFIG.uploadUrl || URL_PARAMS.has('nosend')) return false;
   const body = JSON.stringify({
     key: CONFIG.uploadKey,
-    participant: DATA.participant.id || 'NOID',
-    files: files().map(([name, content, type]) => ({ name, content, type })),
+    participant,
+    files: list.map(([name, content, type]) => ({ name, content, type })),
   });
   const stopper = new AbortController();
   const timer = setTimeout(() => stopper.abort(), CONFIG.uploadTimeoutMs);
@@ -612,19 +691,27 @@ async function stepDebrief(stoppedEarly) {
     <button class="btn secondary" id="again" hidden>Download the files</button></div>`;
   const status = document.getElementById('save-status');
   const again = document.getElementById('again');
-  again.onclick = () => saveAll();
-  const sent = await sendToDrive();
-  if (sent) {
+  again.onclick = () => saveAll(files());
+  sessionRunning = false;
+  const finalFiles = files();
+  await Backup.remove(); // the session ended: the files are sent and/or downloaded now
+  const sent = await sendToDrive(finalFiles);
+  if (sent && !CONFIG.alwaysDownload) {
     status.className = 'ok-box';
     status.textContent = 'Data sent ✓  You can close this page now.';
     again.textContent = 'Download a copy (not needed)';
+  } else if (sent) {
+    status.className = 'ok-box';
+    status.textContent = 'Data sent ✓  A copy of the 5 files is also downloading to this computer. You can close this page after that.';
+    again.textContent = 'Download the copy again';
+    await saveAll(finalFiles);
   } else {
     status.className = 'note';
     status.textContent = CONFIG.uploadUrl && !URL_PARAMS.has('nosend')
       ? 'The data could not be sent. 5 files are now downloading instead. Please send them to the researcher.'
       : 'For the researcher: 5 files are now downloading (gaze, sentences, answers, words, session). Check the Downloads folder.';
     again.textContent = 'Download the files again';
-    await saveAll();
+    await saveAll(finalFiles);
   }
   again.hidden = false;
 }
@@ -651,6 +738,7 @@ async function main() {
   try {
     await stepWelcome();
     stopButton.hidden = false;
+    sessionRunning = true;
     await stepAboutYou();
     logEvent('participant', DATA.participant);
 
