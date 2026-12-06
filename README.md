@@ -23,7 +23,7 @@ big areas, and simple gaze features.
 | Step | What happens |
 |---|---|
 | 1. Welcome | Consent text (put your class text in `app/app.js`, `stepWelcome`) |
-| 2. About you | ID, ADHD (yes / think so / no), glasses |
+| 2. About you | ID is made **automatically** (P + 4 random letters/numbers, e.g. `P7K3Q`; `D…` in demo mode), shown here and at the end. ADHD (yes / think so / no), glasses. To choose an ID yourself, add `id=P05` to the address. |
 | 3. Camera check | Face in the green box |
 | 4. Calibration | Look at 9 dots, then 4 test dots measure the error. **Repeats until the error is 150 px or less** (up to 5 tries) |
 | 5. Stress rating | "How stressed do you feel right now?" 0–100% |

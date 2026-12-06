@@ -8,6 +8,7 @@
 //   showgaze=1  shows a red dot where the tracker thinks the eyes look. NEVER with participants.
 //   mouse=1     no camera: the mouse position is used as fake gaze (for testing only)
 //   skip=1      a "Skip" button on every page, for fast testing. NEVER with participants.
+//   id=P05      use this participant ID (otherwise a random ID like P7K3Q is made automatically)
 //   nosend=1    do not send the data to Google Drive (only download). Use it for your own tests.
 // Example: https://mollyyang751.github.io/adhd-eye-tracking/app/?demo=1&showgaze=1
 
@@ -15,7 +16,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6.4-local-backup',
+  version: 'v6.5-auto-id',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.

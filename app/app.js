@@ -214,9 +214,22 @@ async function stepWelcome() {
     <p class="note">Consent text: replace this paragraph with your class consent text.</p>`, 'I agree, start');
 }
 
+// Participant ID, made automatically: P + 4 random letters/numbers, e.g. P7K3Q (D7K3Q in demo mode,
+// so test data is easy to spot). Letters that look alike (0/O, 1/I/L) are not used.
+// The researcher can still choose an ID with the address: ?id=P05
+function makeParticipantId() {
+  const fromUrl = (URL_PARAMS.get('id') || '').trim().replace(/[^\w-]/g, '');
+  if (fromUrl) return fromUrl;
+  const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const r = new Uint32Array(4);
+  crypto.getRandomValues(r);
+  return (DEMO ? 'D' : 'P') + [...r].map((x) => letters[x % letters.length]).join('');
+}
+
 async function stepAboutYou() {
+  const pid = makeParticipantId();
   show(`<div class="page"><h1>About you</h1>
-    <label>Participant ID (the researcher gives you this)<input id="pid" autocomplete="off" placeholder="P01"></label>
+    <p>Your participant ID: <b id="pid">${esc(pid)}</b> <span class="note">(made automatically, nothing to do)</span></p>
     <p>Do you have ADHD?</p>
     <div class="choices" id="adhd">
       <button data-value="diagnosed" class="choice">Yes, diagnosed</button>
@@ -236,12 +249,11 @@ async function stepAboutYou() {
   }));
   for (;;) {
     const r = await waitFor({ clicks: '#go' });
-    const pid = (document.getElementById('pid').value || '').trim().replace(/[^\w-]/g, '');
-    if (r.type === 'skip' || (pid && picked.adhd && picked.glasses)) {
-      DATA.participant = { id: pid || 'TEST', adhd: picked.adhd || '', glasses: picked.glasses || '' };
+    if (r.type === 'skip' || (picked.adhd && picked.glasses)) {
+      DATA.participant = { id: pid, id_source: URL_PARAMS.get('id') ? 'address' : 'automatic', adhd: picked.adhd || '', glasses: picked.glasses || '' };
       return;
     }
-    document.getElementById('err').textContent = 'Please write your ID and answer both questions.';
+    document.getElementById('err').textContent = 'Please answer both questions.';
   }
 }
 
@@ -687,6 +699,7 @@ async function stepDebrief(stoppedEarly) {
       <b>Nobody watched you live.</b> Only the numbers (gaze points, times and answers) are saved, and the researcher looks at them later, without video.</p>` : ''}
     ${CONFIG.stress.countdown ? '<p>The time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
+    <p>Your participant ID: <b>${esc(DATA.participant.id || '')}</b>. Tell the researcher this ID if you have questions.</p>
     <p id="save-status" class="warn-box">Sending your data... Please do not close this page yet.</p>
     <button class="btn secondary" id="again" hidden>Download the files</button></div>`;
   const status = document.getElementById('save-status');
