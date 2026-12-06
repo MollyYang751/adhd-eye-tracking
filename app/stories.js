@@ -627,5 +627,205 @@ const HARD_STORIES = [
     options: ['Removing fees encouraged people to come back to the library.', 'The library lost almost all of its books.', 'Readers stopped borrowing books entirely.'],
     answer: 0,
   },
+  {
+    id: 'h41',
+    sentences: [
+      "The city planted thousands of trees along its busiest streets.",
+      "Summer temperatures in those neighborhoods had been the highest in the region.",
+      "Within a few years, the young trees grew wide enough to shade the sidewalks.",
+    ],
+    options: ["The streets became noticeably cooler on hot afternoons.", "The neighborhoods became much hotter than before.", "The city removed the trees because they were too small."],
+    answer: 0,
+  },
+  {
+    id: 'h42',
+    sentences: [
+      "A small bakery started selling its bread online for the first time.",
+      "Customers from other cities quickly began placing large orders.",
+      "The owner had only one oven and two employees.",
+    ],
+    options: ["The bakery struggled to bake enough bread for all the orders.", "The bakery closed its website after the first day.", "Customers stopped buying bread from the bakery."],
+    answer: 0,
+  },
+  {
+    id: 'h43',
+    sentences: [
+      "The researchers asked one group of students to sleep after studying.",
+      "Another group stayed awake for the same number of hours.",
+      "The next morning, both groups took the same memory test.",
+    ],
+    options: ["The students who slept remembered more of the material.", "Both groups forgot everything they had studied.", "The students who stayed awake refused to take the test."],
+    answer: 0,
+  },
+  {
+    id: 'h44',
+    sentences: [
+      "The river had flooded the village almost every spring for decades.",
+      "Engineers finally built a tall wall of earth along the riverbank.",
+      "The next spring brought the heaviest rains in fifty years.",
+    ],
+    options: ["The wall kept most of the water away from the houses.", "The village moved to the top of a mountain.", "The river dried up completely that year."],
+    answer: 0,
+  },
+  {
+    id: 'h45',
+    sentences: [
+      "The museum allowed visitors to touch copies of ancient statues.",
+      "Before this, only experts were allowed near the original pieces.",
+      "Teachers soon began bringing their classes on regular trips.",
+    ],
+    options: ["Children became more interested in ancient history.", "The museum closed all of its exhibitions.", "The original statues were sold to private collectors."],
+    answer: 0,
+  },
+  {
+    id: 'h46',
+    sentences: [
+      "The company let its workers choose their own working hours.",
+      "Managers worried that nobody would come to important meetings.",
+      "After six months, they compared the results with the year before.",
+    ],
+    options: ["The teams finished their projects as well as before, or better.", "The company stopped having any workers at all.", "Every worker decided to work only at night."],
+    answer: 0,
+  },
+  {
+    id: 'h47',
+    sentences: [
+      "A farmer noticed that his cows produced more milk in quiet barns.",
+      "He moved the noisy machines to a building farther away.",
+      "He also began playing soft music during milking time.",
+    ],
+    options: ["The cows became calmer and gave more milk.", "The cows refused to enter the barn again.", "The farmer sold all of his cows the next day."],
+    answer: 0,
+  },
+  {
+    id: 'h48',
+    sentences: [
+      "The small island depended completely on ships for its fresh food.",
+      "A strong storm damaged the only harbor in early winter.",
+      "Repairs were expected to take at least two months.",
+    ],
+    options: ["The islanders had to find other ways to get food.", "The islanders received more food than ever before.", "The storm made the harbor bigger and safer."],
+    answer: 0,
+  },
+  {
+    id: 'h49',
+    sentences: [
+      "The athlete had won every race in her region for three years.",
+      "At the national championship, she faced much faster runners.",
+      "She trained twice as hard during the months before the event.",
+    ],
+    options: ["She ran her fastest time ever, even if she did not win.", "She decided never to run again before the race started.", "The other runners all became slower than her."],
+    answer: 0,
+  },
+  {
+    id: 'h50',
+    sentences: [
+      "The scientist left a dish of bacteria uncovered over the weekend.",
+      "When he returned, mold was growing in one corner of the dish.",
+      "Around the mold, the bacteria had completely disappeared.",
+    ],
+    options: ["He wondered if the mold produced something that killed bacteria.", "He decided that mold helps bacteria grow faster.", "He thought the bacteria had eaten all of the mold."],
+    answer: 0,
+  },
+  {
+    id: 'h51',
+    sentences: [
+      "The town replaced its streetlights with brighter, cheaper lamps.",
+      "Residents soon complained that they could no longer see the stars.",
+      "Some also said the light kept them awake at night.",
+    ],
+    options: ["The town considered softer lights that point downward.", "The residents asked for even brighter lamps.", "The stars became easier to see than ever."],
+    answer: 0,
+  },
+  {
+    id: 'h52',
+    sentences: [
+      "The young chef entered a cooking contest with a simple family recipe.",
+      "The other chefs used rare and expensive ingredients.",
+      "The judges said they wanted food that tells a personal story.",
+    ],
+    options: ["The young chef's simple dish impressed the judges.", "The young chef was not allowed to cook at all.", "The judges only tasted the most expensive dishes."],
+    answer: 0,
+  },
+  {
+    id: 'h53',
+    sentences: [
+      "The old bridge was built for horses and small carts.",
+      "Today, heavy trucks cross it hundreds of times every day.",
+      "Inspectors recently found deep cracks in its stone supports.",
+    ],
+    options: ["The city limited heavy trucks on the bridge until repairs.", "The trucks made the bridge stronger over time.", "The inspectors decided the cracks were a good sign."],
+    answer: 0,
+  },
+  {
+    id: 'h54',
+    sentences: [
+      "The app reminded users to drink water every hour.",
+      "Many people turned off the reminders after only a few days.",
+      "The designers changed the reminders to appear only after long meetings.",
+    ],
+    options: ["More people kept the reminders turned on.", "Users stopped drinking water completely.", "The app deleted itself from every phone."],
+    answer: 0,
+  },
+  {
+    id: 'h55',
+    sentences: [
+      "The forest had not had a fire for more than a century.",
+      "Dry branches and leaves had piled up on the ground for years.",
+      "Then, a hot and windy summer arrived with almost no rain.",
+    ],
+    options: ["The risk of a large forest fire became very high.", "The forest became too wet to burn.", "The dry branches turned into fresh green trees."],
+    answer: 0,
+  },
+  {
+    id: 'h56',
+    sentences: [
+      "The student always studied with music playing loudly.",
+      "Before an important exam, she tried studying in a silent room.",
+      "She found that she could focus for much longer periods.",
+    ],
+    options: ["She changed how she studied for later exams.", "She decided that silence made studying impossible.", "She stopped studying and only listened to music."],
+    answer: 0,
+  },
+  {
+    id: 'h57',
+    sentences: [
+      "The hospital started sending text reminders before appointments.",
+      "Before this, many patients forgot their visits and never came.",
+      "Doctors often had empty hours in their schedules.",
+    ],
+    options: ["Fewer patients missed their appointments.", "Patients stopped coming to the hospital at all.", "The doctors had to work much longer nights."],
+    answer: 0,
+  },
+  {
+    id: 'h58',
+    sentences: [
+      "Divers found an old ship resting on the bottom of the lake.",
+      "The cold, fresh water had protected its wooden body from damage.",
+      "Historians believed it had sunk about two hundred years ago.",
+    ],
+    options: ["The historians planned to study the well-preserved ship.", "The ship floated back to the surface by itself.", "The divers found that the ship was built last year."],
+    answer: 0,
+  },
+  {
+    id: 'h59',
+    sentences: [
+      "The coffee shop began giving a discount to customers with their own cups.",
+      "Each month, it had been throwing away thousands of paper cups.",
+      "Many regular customers liked the idea and changed their habits.",
+    ],
+    options: ["The shop used far fewer paper cups than before.", "The shop stopped selling coffee completely.", "Customers started bringing more paper cups with them."],
+    answer: 0,
+  },
+  {
+    id: 'h60',
+    sentences: [
+      "The two neighbors argued for months about a tall fence between their gardens.",
+      "One summer, a storm knocked the fence down completely.",
+      "While cleaning up together, they began talking for the first time in years.",
+    ],
+    options: ["The neighbors started to get along better.", "The neighbors built a fence twice as tall.", "The storm made the neighbors move to another city."],
+    answer: 0,
+  },
 ];
 

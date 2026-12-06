@@ -1,14 +1,16 @@
 """
-STEP 2: Compare Part A and Part B, and train a simple AI model.
+STEP 2: Compare calm and stress parts, and train a simple AI model.
+
+The session has 5 parts: A1 (calm), B1 (stress), A2 (calm), B2 (stress), A3 (calm).
 
 Use:
     python train.py my_data
 It reads my_data/features.csv (made by features.py) and writes results to my_data/results/.
 
 What it does:
-  1. Stress check: did people feel more stressed after Part B? (their 0-100 ratings)
-  2. Simple comparison: for each feature, each person's average in A vs B.
-  3. AI model: can the eye features tell "calm" (A) from "stress" (B)?
+  1. Stress check: did people feel more stressed after the stress parts? (their 0-100 ratings)
+  2. Simple comparison: for each feature, each person's average in calm vs stress parts.
+  3. AI model: can the eye features tell "calm" from "stress"?
      - Models: logistic regression and random forest (simple and well known).
      - Test: leave-one-person-out. Train on all people but one, test on that one.
        Repeat for every person. So the model is always tested on a NEW person.
@@ -28,7 +30,7 @@ from sklearn.metrics import accuracy_score, balanced_accuracy_score, roc_auc_sco
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-# Eye-only features. Time features are left out on purpose: in Part B the
+# Eye-only features. Time features are left out on purpose: in the stress parts the
 # countdown cuts reading time, so time alone would "give away" the answer.
 EYE_FEATURES = ["on_sentence", "off_screen", "dist_from_line_y", "dispersion", "unique_points",
                 "spread_x", "spread_y", "left_to_right", "jump_size", "big_jumps_per_s",
@@ -52,36 +54,39 @@ def per_person_z(df, cols):
 
 
 def stress_check(df, lines):
-    cols = [c for c in ["rating_start", "rating_after_A", "rating_after_B", "rating_after_C"] if c in df]
+    cols = [c for c in df.columns if c.startswith("rating_")]
     r = df.groupby("participant")[cols].first()
-    lines.append("## 1. Stress check (0-100 ratings; very old sessions used 0-10)\n")
+    lines.append("## 1. Stress check (0-100 ratings)\n")
     lines.append(r.to_string() + "\n")
-    lines.append(f"Average: start {r.rating_start.mean():.1f}, after A {r.rating_after_A.mean():.1f}, after B {r.rating_after_B.mean():.1f}")
-    diff = (r.rating_after_B - r.rating_after_A).dropna()
+    calm = [c for c in cols if c.startswith("rating_after_A") or c == "rating_after_C"]
+    stress = [c for c in cols if c.startswith("rating_after_B")]
+    if not calm or not stress:
+        lines.append("Not enough ratings.\n")
+        return
+    lines.append("Average per part: " + ", ".join(f"{c.replace('rating_', '')} {r[c].mean():.1f}" for c in cols))
+    diff = (r[stress].mean(axis=1) - r[calm].mean(axis=1)).dropna()
+    lines.append(f"Stress parts minus calm parts (each person): mean {diff.mean():+.1f}")
     if len(diff) >= 5 and (diff != 0).any():
-        p = wilcoxon(diff).pvalue
-        lines.append(f"After B minus after A: mean {diff.mean():+.1f}. Wilcoxon p = {p:.3f}")
-    lines.append(f"People who felt MORE stress after B: {(diff > 0).sum()} of {len(diff)}")
-    if "rating_after_C" in r and r.rating_after_C.notna().any():
-        down = (r.rating_after_C - r.rating_after_B).dropna()
-        lines.append(f"After C (calm again): mean {r.rating_after_C.mean():.1f}. People whose stress went DOWN from B to C: {(down < 0).sum()} of {len(down)}")
+        lines.append(f"Wilcoxon p = {wilcoxon(diff).pvalue:.3f}")
+    lines.append(f"People who felt MORE stress after the stress parts: {(diff > 0).sum()} of {len(diff)}")
     lines.append("")
 
 
-def compare_two(df, lines, first, second, title, note=""):
-    """Compare two parts. Each person's average per part, then a paired Wilcoxon test."""
+def compare_two(df, lines, column, first, second, title, note=""):
+    """Compare two groups (column = 'condition' or 'part'). Each person's average per group,
+    then a paired Wilcoxon test."""
     lines.append(f"## {title}\n")
-    lines.append(f"{'feature':20s} {first + ' mean':>9s} {second + ' mean':>9s} {second + '>' + first + ' people':>11s} {'p':>7s}")
+    lines.append(f"{'feature':20s} {first + ' mean':>12s} {second + ' mean':>12s} {'people ' + second + ' higher':>18s} {'p':>7s}")
     rows = []
     for c in EYE_FEATURES + TIME_FEATURES:
-        m = df.groupby(["participant", "part"])[c].mean().unstack()
+        m = df.groupby(["participant", column])[c].mean().unstack()
         if not {first, second} <= set(m.columns):
             continue
         m = m[[first, second]].dropna()
         d = m[second] - m[first]
         p = wilcoxon(d).pvalue if len(d) >= 5 and (d != 0).any() else np.nan
         rows.append({"feature": c, first: m[first].mean(), second: m[second].mean(), f"{second}_higher": int((d > 0).sum()), "n": len(d), "p": p})
-        lines.append(f"{c:20s} {m[first].mean():9.3f} {m[second].mean():9.3f} {int((d > 0).sum()):>5d} of {len(d):<3d} {p:7.3f}")
+        lines.append(f"{c:20s} {m[first].mean():12.3f} {m[second].mean():12.3f} {int((d > 0).sum()):>11d} of {len(d):<3d} {p:7.3f}")
     lines.append("\nNote: with 5 people, the smallest possible p is 0.0625. Look at the 'people' column too.")
     if note:
         lines.append(note)
@@ -112,22 +117,29 @@ def main():
     lines = [f"# Results ({df['participant'].nunique()} people, {len(df)} sentences)\n"]
 
     stress_check(df, lines)
-    compare_two(df, lines, "A", "B", "2. Part A (calm) vs Part B (stress)").to_csv(out / "part_A_vs_B.csv", index=False)
-    if (df["part"] == "C").any():
-        compare_two(df, lines, "B", "C", "2b. Recovery: Part B (stress) vs Part C (calm again)",
-                    "If a feature changed from A to B, and goes BACK in C, the change was probably stress, not tiredness."
-                    ).to_csv(out / "part_B_vs_C.csv", index=False)
-        compare_two(df, lines, "A", "C", "2c. Tiredness check: Part A vs Part C (both calm)",
-                    "If A and C are similar, tiredness did not change the eyes much."
-                    ).to_csv(out / "part_A_vs_C.csv", index=False)
+    if "condition" not in df:  # very old features.csv
+        df["condition"] = np.where(df["stress"] == 1, "stress", "calm")
+    compare_two(df, lines, "condition", "calm", "stress", "2. All calm parts vs all stress parts"
+                ).to_csv(out / "calm_vs_stress.csv", index=False)
+    parts = set(df["part"].astype(str))
+    if {"B1", "A2"} <= parts:
+        compare_two(df, lines, "part", "B1", "A2", "2b. Recovery: Part 2 (B1, stress) vs Part 3 (A2, calm again)",
+                    "If a feature changed in the stress part and goes BACK in the next calm part, the change was probably stress, not tiredness."
+                    ).to_csv(out / "recovery_B1_vs_A2.csv", index=False)
+    if {"B2", "A3"} <= parts:
+        compare_two(df, lines, "part", "B2", "A3", "2c. Recovery: Part 4 (B2, stress) vs Part 5 (A3, calm again)"
+                    ).to_csv(out / "recovery_B2_vs_A3.csv", index=False)
+    if {"A1", "A3"} <= parts:
+        compare_two(df, lines, "part", "A1", "A3", "2d. Tiredness check: Part 1 (A1) vs Part 5 (A3), both calm",
+                    "If A1 and A3 are similar, tiredness did not change the eyes much."
+                    ).to_csv(out / "tiredness_A1_vs_A3.csv", index=False)
     excl = folder / "excluded.csv"
     if excl.exists() and len(pd.read_csv(excl)):
         lines.insert(1, f"Excluded by the calibration rule: {', '.join(pd.read_csv(excl).participant.astype(str))}\n")
 
-    lines.append("## 3. AI model: calm (A) or stress (B)? Leave-one-person-out\n")
-    # The model learns only calm (A) vs stress (B). Part C is not used here.
-    ab = df[df["part"].isin(["A", "B"])]
-    z = per_person_z(ab, EYE_FEATURES + TIME_FEATURES)
+    lines.append("## 3. AI model: calm or stress? Leave-one-person-out\n")
+    # All 5 parts are used: calm parts = 0, stress parts = 1.
+    z = per_person_z(df, EYE_FEATURES + TIME_FEATURES)
     models = {
         "chance (always guess the most common)": DummyClassifier(strategy="most_frequent"),
         "logistic regression": make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression(max_iter=1000)),

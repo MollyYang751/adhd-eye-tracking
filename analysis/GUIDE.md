@@ -36,15 +36,15 @@ The results are in `my_data/results/results.md`.
 
 ## 4. What the results mean
 
-**Part 1, stress check.** Did people feel more stressed after Part B than after Part A? (Ratings are 0–100%, like Almazrouei et al., 2022.)
+**Part 1, stress check.** Did people feel more stressed after the stress parts (B1, B2) than after the calm parts (A1, A2, A3)? (Ratings are 0–100%, like Almazrouei et al., 2022.)
 If not, the stress did not work, and the other results are hard to explain.
 
 **Exclusion rule (first).** `features.py` removes anyone whose final calibration error is above
 200 px. The removed people are listed in `my_data/excluded.csv` and at the top of the results.
 This rule was set before data collection. Do not change it after you see the results.
 
-**Part 2, A vs B.** For each feature, the average in Part A and Part B.
-"B>A people" = how many people had a higher value in Part B. Examples:
+**Part 2, calm vs stress.** For each feature, the average in all calm parts and in all stress parts.
+"people stress higher" = how many people had a higher value in the stress parts. Examples:
 
 | Feature | Meaning |
 |---|---|
@@ -57,16 +57,16 @@ This rule was set before data collection. Do not change it after you see the res
 | `blinks_per_min` | blinks per minute |
 | `head_move` | how much the head moves |
 
-**Part 2b, B vs C (recovery).** Part C is calm again. If a feature changed from A to B and goes
-**back** in C, the change was probably stress, not tiredness.
+**Part 2b and 2c, recovery (B1 vs A2, B2 vs A3).** After each stress part comes a calm part. If a feature
+changed in the stress part and goes **back** in the next calm part, the change was probably stress, not tiredness.
 
-**Part 2c, A vs C (tiredness check).** Both are calm. If A and C are similar, tiredness did not change the eyes much.
+**Part 2d, A1 vs A3 (tiredness check).** Both are calm (start and end). If they are similar, tiredness did not change the eyes much.
 
-**Part 3, AI model.** (Uses only Part A and Part B.) Can the eye features tell Part A from Part B?
+**Part 3, AI model.** (Uses all 5 parts.) Can the eye features tell calm parts from stress parts?
 - *Leave-one-person-out*: the model learns from all people but one, then guesses for that one new person.
   This is repeated for every person.
 - *AUC*: 0.5 = guessing, 1.0 = perfect. Always compare with the "chance" line.
-- "eye features only" is the fair model. "eye + reading time" is easier, because the countdown makes Part B shorter.
+- "eye features only" is the fair model. "eye + reading time" is easier, because the countdown makes the stress parts shorter.
 
 **Part 4.** Which features the random forest used most.
 

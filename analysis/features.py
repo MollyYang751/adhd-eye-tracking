@@ -3,7 +3,8 @@ STEP 1: Turn the raw files into one table of features.
 
 One row = one sentence that a person read.
 Columns = numbers that describe the eyes during that sentence (the "features"),
-plus the label: stress = 0 (Part A, calm) or 1 (Part B, stress).
+plus the label: stress = 0 (calm part: A1, A2, A3) or 1 (stress part: B1, B2).
+(Older sessions used parts A, B, C: A and C are calm, B is stress.)
 
 Use:
     python features.py my_data
@@ -114,18 +115,20 @@ def person_features(folder, pid):
     normal_eye = pd.to_numeric(gaze["eye_open"], errors="coerce").median()
 
     rows = []
-    for _, s in sent[sent["part"].isin(["A", "B", "C"])].iterrows():
+    real_parts = sent["part"].astype(str).str.match(r"^[ABC]\d?$")  # leaves out "practice"
+    for _, s in sent[real_parts].iterrows():
         if s.get("skipped", 0) == 1:
             continue
         g = gaze[(gaze["t_ms"] >= s["t_start_ms"]) & (gaze["t_ms"] <= s["t_end_ms"])]
         g = g[g["phase"] == "sentence"]
         row = {
             "participant": pid, "adhd": info.get("adhd", ""), "part": s["part"],
-            "stress": 1 if s["part"] == "B" else 0,  # the AI model uses only A (0) and B (1)
+            "condition": "stress" if str(s["part"]).startswith("B") else "calm",
+            "stress": 1 if str(s["part"]).startswith("B") else 0,
             "story_id": s["story_id"], "sentence_n": s["sentence_n"], "timed_out": s["timed_out"],
-            "rating_start": ratings.get("start"), "rating_after_A": ratings.get("after_A"), "rating_after_B": ratings.get("after_B"),
-            "rating_after_C": ratings.get("after_C"),
         }
+        # One column per stress rating: rating_start, rating_after_A1, rating_after_B1, ...
+        row.update({f"rating_{when}": value for when, value in ratings.items()})
         row.update(sentence_features(g, s, screen_w, screen_h, normal_eye))
         rows.append(row)
     return rows
