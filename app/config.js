@@ -4,7 +4,7 @@
 // Change a number here, save, and reload the page. Nothing else needs to change.
 //
 // Settings in the web address (add after "?", join with "&"):
-//   demo=1      short session for practice (3 stories per part, short math)
+//   demo=1      short session for practice (2 stories per part, short math)
 //   showgaze=1  shows a red dot where the tracker thinks the eyes look. NEVER with participants.
 //   mouse=1     no camera: the mouse position is used as fake gaze (for testing only)
 //   skip=1      a "Skip" button on every page, for fast testing. NEVER with participants.
@@ -15,21 +15,22 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v5.7-timer-text',
+  version: 'v6-five-parts',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
-  // Number of stories in each part. Part B is split into blocks of storiesPerBlock.
-  partAStoriesN: DEMO ? 3 : 12,
-  partBStoriesN: DEMO ? 3 : 12, // 4 blocks of 3
+  // The 5 parts alternate: calm, stress, calm, stress, calm (about 4-6 minutes each).
+  // Calm parts are saved as A1, A2, A3. Stress parts are saved as B1, B2.
+  partOrder: ['calm', 'stress', 'calm', 'stress', 'calm'],
+  storiesPerPart: DEMO ? 2 : 12, // stress parts: 4 blocks of 3
   practiceStories: 1,
-  // Which stories each part uses: 'easy' (STORIES) or 'hard' (HARD_STORIES), in stories.js.
-  // If both parts use the same list, it is split in two, differently for each person.
-  partAStories: 'hard',
-  partBStories: 'hard',
-  // Part C: calm again after Part B (no time limit, no feedback). It checks if the
-  // eyes go back to normal: if yes, the Part B change was stress, not tiredness.
-  partCStories: DEMO ? 2 : 3,
+  // Which story list: 'easy' (STORIES, 20) or 'hard' (HARD_STORIES, 60), in stories.js.
+  // The list is mixed differently for each person and split into the parts.
+  storyList: 'hard',
+  // A short break after each part (not after the last). Lets stress from a stress part go down.
+  breakBetweenPartsMs: DEMO ? 5000 : 20000,
+  // Calibrate again after this part (in the middle of the session). 0 = never.
+  recalibrateAfterPart: 3,
 
   // ---------- Text ----------
   // The sentence is one line, in the middle of the screen.
@@ -123,6 +124,4 @@ const CONFIG = {
   uploadKey: 'adhd-study-2026', // must be the same as UPLOAD_KEY in google-drive/Code.gs
   uploadTimeoutMs: 90000,
 
-  // ---------- Breaks ----------
-  breakAfterPartAMs: DEMO ? 10000 : 30000,
 };

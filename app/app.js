@@ -4,12 +4,14 @@
 // main() at the bottom runs every step in order. Each step is one small function.
 //
 //   Welcome + consent -> About you -> Camera check -> Calibration
-//   -> Stress rating 1 -> Practice -> Part A (calm)
-//   -> Stress rating 2 -> Break -> Calibration -> Part B (stress)
-//   -> Stress rating 3 -> Last questions -> Debrief -> Save data
+//   -> Stress rating (start) -> Practice
+//   -> Part 1 calm (A1) -> Part 2 stress (B1) -> Part 3 calm (A2)
+//   -> [calibration again] -> Part 4 stress (B2) -> Part 5 calm (A3)
+//   (a stress rating after each part, a short break between parts)
+//   -> Last questions -> Debrief -> Send / save data
 //
-// Part A and Part B use the same kind of stories. The only difference is the
-// stress in Part B: a countdown bar and a fake score bar (see config.js).
+// Calm and stress parts use the same kind of stories. The only difference is the
+// stress: monitoring warning, time limit, answer feedback, block messages (see config.js).
 
 const SHOW_GAZE = URL_PARAMS.has('showgaze');
 const USE_MOUSE = URL_PARAMS.has('mouse');
@@ -31,7 +33,7 @@ const DATA = {
   sentences: [], // one row per sentence screen
   answers: [], // one row per question
   math: [],
-  blocks: [], // Part B block results and which message was shown
+  blocks: [], // stress part block results and which message was shown
   events: [],
   end_questions: {},
   config: CONFIG,
@@ -99,13 +101,13 @@ async function page(title, html, button = 'Next') {
   return waitFor({ clicks: '.btn', keys: [] });
 }
 
-// The thin bar at the top. Same place in Part A and Part B, so the screen looks the same.
+// The thin bar at the top. Same place in calm and stress parts, so the screen looks the same.
 function setTopbar({ left = '', right = '', visible = true } = {}) {
   topbar.hidden = !visible;
   topbar.querySelector('.tb-left').textContent = left;
   topbar.querySelector('.tb-right').innerHTML = right;
 }
-// Countdown bar (Part B). It shrinks from full to empty in ms milliseconds.
+// Countdown bar (stress parts). It shrinks from full to empty in ms milliseconds.
 const countdownEl = document.getElementById('countdown');
 function startCountdown(ms) {
   countdownEl.hidden = false;
@@ -285,10 +287,9 @@ async function stepCalibration(name, tryN = 1) {
 
 // Stress rating 0-100% (VAS), like Almazrouei et al. (2022).
 // 'start' asks about now; after a part it asks "looking back" about that part, like the paper.
-async function stepStressRating(when) {
+async function stepStressRating(when, partName = '') {
   Tracker.setContext({ phase: `rating_${when}`, part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  const partName = { after_A: 'Part A', after_B: 'Part B', after_C: 'Part C' }[when];
   const question = partName
     ? `Looking back, how stressed did you feel while reading the stories in ${partName}?`
     : 'How stressed do you feel right now?';
@@ -327,12 +328,12 @@ async function driftCheck(part, story) {
 }
 
 // Fake score: never above fakeScoreMax, so the person always looks below average.
-function fakeScoreText(partAnswers) {
+function fakeScoreText(partAnswers, part) {
   const avg = CONFIG.stress.averageScore;
   let shown = null;
   if (partAnswers.length) {
     const real = (100 * partAnswers.filter((a) => a.correct).length) / partAnswers.length;
-    const slow = partAnswers.filter((a) => a.timed_out).length + DATA.sentences.filter((s) => s.part === 'B' && s.timed_out).length;
+    const slow = partAnswers.filter((a) => a.timed_out).length + DATA.sentences.filter((s) => s.part === part && s.timed_out).length;
     shown = Math.round(Math.max(31, Math.min(real, CONFIG.stress.fakeScoreMax) - 3 * slow));
   }
   // Same score bar as the old version: red fill = you, black mark = average.
@@ -341,12 +342,12 @@ function fakeScoreText(partAnswers) {
     <span class="score-mark" style="left:${avg}%"></span></span>Average ${avg}%</span>`;
 }
 
-// Time limits for Part B, from this person's own Part A speed.
+// Time limits for the stress parts, from this person's own speed in the calm parts before.
 function partBLimits() {
   const s = CONFIG.stress;
   // Sentences faster than minMsPerChar were not really read (Space pressed by mistake), so they are left out.
-  const a = DATA.sentences.filter((x) => x.part === 'A' && !x.skipped && x.duration_ms / x.chars >= s.minMsPerChar);
-  const q = DATA.answers.filter((x) => x.part === 'A' && !x.skipped);
+  const a = DATA.sentences.filter((x) => x.part.startsWith('A') && !x.skipped && x.duration_ms / x.chars >= s.minMsPerChar);
+  const q = DATA.answers.filter((x) => x.part.startsWith('A') && !x.skipped);
   const msPerChar = median(a.map((x) => x.duration_ms / x.chars));
   const qMs = median(q.map((x) => x.rt_ms));
   return {
@@ -355,14 +356,13 @@ function partBLimits() {
   };
 }
 
-// One part (practice, A or B): a list of stories.
-async function runPart(part, stories) {
-  const stressed = part === 'B';
+// One part: a list of stories. part = 'practice', 'A1'..'A3' (calm) or 'B1', 'B2' (stress).
+async function runPart(part, stories, label = 'Practice') {
+  const stressed = part.startsWith('B');
   const limits = stressed && CONFIG.stress.countdown ? partBLimits() : null;
   if (limits) logEvent('part_B_limits', limits);
   const partAnswers = [];
-  const label = part === 'practice' ? 'Practice' : `Part ${part}`;
-  const rightText = () => (stressed && CONFIG.stress.fakeScore ? fakeScoreText(partAnswers) : '');
+  const rightText = () => (stressed && CONFIG.stress.fakeScore ? fakeScoreText(partAnswers, part) : '');
   logEvent('part_start', { part });
 
   for (let i = 0; i < stories.length; i++) {
@@ -420,7 +420,7 @@ async function runPart(part, stories) {
     DATA.answers.push(ans);
     partAnswers.push(ans);
 
-    // After each answer. Part B: feedback like Almazrouei et al. (2022): grey "OK", red "Wrong", red "Time out".
+    // After each answer. Stress parts: feedback like Almazrouei et al. (2022): grey "OK", red "Wrong", red "Time out".
     Tracker.setContext({ phase: 'feedback', part, story_id: story.id, sentence_n: '' });
     setTopbar({ left: `${label} · Story ${i + 1} of ${stories.length}`, right: rightText() });
     if (stressed && CONFIG.stress.answerFeedback) {
@@ -433,7 +433,7 @@ async function runPart(part, stories) {
       await pause(1000);
     }
 
-    // End of a block (Part B only): compare with "other participants" if the score is low.
+    // End of a block (stress parts only): compare with "other participants" if the score is low.
     const blockSize = CONFIG.stress.storiesPerBlock;
     const endOfBlock = (i + 1) % blockSize === 0 || i === stories.length - 1;
     if (stressed && CONFIG.stress.blockFeedback && endOfBlock) {
@@ -484,7 +484,7 @@ async function stepMath() {
 async function stepEndQuestions() {
   Tracker.setContext({ phase: 'end_questions', part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  show(`<div class="page"><h1>Last question</h1><p>In Part B, did you believe the score bar was real?</p>
+  show(`<div class="page"><h1>Last question</h1><p>In the parts with a time limit, did you believe the score bar was real?</p>
     <div class="choices"><button class="choice" data-value="yes">Yes</button><button class="choice" data-value="not_sure">Not sure</button>
     <button class="choice" data-value="no">No</button></div></div>`);
   const r = await waitFor({ clicks: '.choice' });
@@ -556,12 +556,12 @@ async function stepDebrief(stoppedEarly) {
   DATA.stopped_early = stoppedEarly;
   const usedFake = CONFIG.stress.fakeScore;
   screen.innerHTML = `<div class="page"><h1>Thank you!</h1>
-    ${usedFake ? `<p><b>Important:</b> the score in Part B was <b>not real</b>. Everyone saw a score below average, on purpose.
+    ${usedFake ? `<p><b>Important:</b> the score in the parts with a time limit was <b>not real</b>. Everyone saw a score below average, on purpose.
       We wanted to see how reading changes under stress. Your real reading was fine.</p>` : ''}
-    ${CONFIG.stress.blockFeedback ? `<p><b>Important:</b> in Part B, the message "lower than most other participants" was <b>not a real comparison</b>.
+    ${CONFIG.stress.blockFeedback ? `<p><b>Important:</b> in the parts with a time limit, the message "lower than most other participants" was <b>not a real comparison</b>.
       It was shown to everyone who got few answers right, on purpose. Nobody was really monitoring you.
       We wanted to see how reading changes under stress.</p>` : ''}
-    ${CONFIG.stress.countdown ? '<p>In Part B, the time limits were also set to be a little too short, on purpose.</p>' : ''}
+    ${CONFIG.stress.countdown ? '<p>The time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
     <p id="save-status" class="warn-box">Sending your data... Please do not close this page yet.</p>
     <button class="btn secondary" id="again" hidden>Download the files</button></div>`;
@@ -609,26 +609,21 @@ async function main() {
     await stepAboutYou();
     logEvent('participant', DATA.participant);
 
-    // Split the stories into Part A, Part B and Part C, mixed differently for each person,
-    // so the parts are equally hard on average.
+    // Make the 5 parts. The story list is mixed differently for each person, so every
+    // part is equally hard on average. Calm parts are A1, A2, A3. Stress parts are B1, B2.
     const rand = seededRandom(DATA.participant.id);
     const lists = { easy: STORIES, hard: HARD_STORIES };
-    const nA = CONFIG.partAStoriesN;
-    const nB = CONFIG.partBStoriesN;
-    const nC = CONFIG.partCStories;
-    let storiesA; let storiesB; let storiesC;
-    if (CONFIG.partAStories === CONFIG.partBStories) {
-      const mixed = shuffle(lists[CONFIG.partAStories], rand);
-      storiesA = mixed.slice(0, nA);
-      storiesB = mixed.slice(nA, nA + nB);
-      storiesC = mixed.slice(nA + nB, nA + nB + nC);
-    } else {
-      const mixedA = shuffle(lists[CONFIG.partAStories], rand);
-      storiesA = mixedA.slice(0, nA);
-      storiesB = shuffle(lists[CONFIG.partBStories], rand).slice(0, nB);
-      storiesC = mixedA.slice(nA, nA + nC);
-    }
-    DATA.story_order = { A: storiesA.map((x) => x.id), B: storiesB.map((x) => x.id), C: storiesC.map((x) => x.id) };
+    const mixed = shuffle(lists[CONFIG.storyList], rand);
+    const n = CONFIG.storiesPerPart;
+    const count = { calm: 0, stress: 0 };
+    const parts = CONFIG.partOrder.map((type, k) => {
+      count[type] += 1;
+      return { type, code: (type === 'calm' ? 'A' : 'B') + count[type], label: `Part ${k + 1}`,
+        stories: mixed.slice(k * n, (k + 1) * n) };
+    });
+    if (mixed.length < n * parts.length) console.warn('Not enough stories: some parts are shorter.');
+    DATA.story_order = Object.fromEntries(parts.map((p) => [p.code, p.stories.map((x) => x.id)]));
+    DATA.parts = parts.map((p) => ({ code: p.code, type: p.type, label: p.label }));
 
     await stepCamera();
     await stepCalibration('1');
@@ -637,42 +632,43 @@ async function main() {
     await page('How it works', `<p>You will read short stories. You see <b>one sentence at a time</b>.</p>
       <p>Read each sentence, then press <kbd>Space</kbd> for the next one.</p>
       <p>After 3 sentences, choose what happens next.</p>
-      <p>Before each story, look at the dot in the middle.</p>`, 'Try a practice story');
+      <p>Before each story, look at the dot in the middle.</p>
+      <p>There are <b>${parts.length} parts</b>, with a short break after each part.</p>`, 'Try a practice story');
     await runPart('practice', PRACTICE_STORIES.slice(0, CONFIG.practiceStories));
 
-    setTopbar({ visible: false });
-    await page('Part A', '<p>Now the real stories start. Take your time and read normally.</p>', 'Start Part A');
-    await runPart('A', storiesA);
-    await stepStressRating('after_A');
-
-    setTopbar({ visible: false });
-    Tracker.setContext({ phase: 'break', part: '', story_id: '', sentence_n: '' });
-    show(`<div class="page center"><h1>Short break</h1><p>Relax for a moment. Look away from the screen if you like.</p></div>`);
-    await pause(CONFIG.breakAfterPartAMs);
-    await stepCalibration('2');
-
     const s = CONFIG.stress;
-    let intro = '<p>In Part B, you read more stories in the same way.</p>';
-    if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
-    if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
-    const nBlocks = Math.ceil(storiesB.length / s.storiesPerBlock);
-    if (s.blockFeedback) intro += `<p>Part B has ${nBlocks} ${nBlocks === 1 ? 'block' : 'blocks'}. After each block, you will see your result.</p>`;
-    if (s.countdown) intro += '<p><b>Now there is a time limit.</b> The bar at the top shows your time.</p>'
-      + '<p>Press <kbd>Space</kbd> <b>as soon as</b> you finish a sentence. If the bar ends first, the sentence counts as <b>too slow</b>.</p>';
-    if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
-    if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';
-    await page('Part B', intro, 'Start Part B');
-    if (s.math) await stepMath();
-    await runPart('B', storiesB);
-    await stepStressRating('after_B');
-
-    // Part C: calm again, like Part A.
-    if (storiesC.length) {
+    let firstStress = true;
+    for (let k = 0; k < parts.length; k++) {
+      const part = parts[k];
       setTopbar({ visible: false });
-      await page('Part C', `<p>The last part. <b>There is no time limit and no score now.</b></p>
-        <p>Take your time and read normally, like in Part A.</p>`, 'Start Part C');
-      await runPart('C', storiesC);
-      await stepStressRating('after_C');
+      if (k > 0) {
+        Tracker.setContext({ phase: 'break', part: '', story_id: '', sentence_n: '' });
+        show(`<div class="page center"><h1>Short break</h1><p>Relax for a moment. Look away from the screen if you like.</p>
+          <p class="note">Next: ${part.label} of ${parts.length}</p></div>`);
+        await pause(CONFIG.breakBetweenPartsMs);
+        if (k === CONFIG.recalibrateAfterPart) await stepCalibration('2');
+      }
+      if (part.type === 'stress') {
+        let intro = `<p>In ${part.label}, you read more stories in the same way.</p>`;
+        if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
+        if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
+        const nBlocks = Math.ceil(part.stories.length / s.storiesPerBlock);
+        if (s.blockFeedback) intro += `<p>This part has ${nBlocks} ${nBlocks === 1 ? 'block' : 'blocks'}. After each block, you will see your result.</p>`;
+        if (s.countdown) intro += '<p><b>There is a time limit.</b> The bar at the top shows your time.</p>'
+          + '<p>Press <kbd>Space</kbd> <b>as soon as</b> you finish a sentence. If the bar ends first, the sentence counts as <b>too slow</b>.</p>';
+        if (s.fakeScore) intro += '<p>Your score is shown at the top, next to the average score of other students.</p>';
+        if (s.evaluationMessage) intro += '<p><b>Your results will be compared with the other students in this study.</b></p>';
+        await page(`${part.label} of ${parts.length}`, intro, `Start ${part.label}`);
+        if (s.math && firstStress) await stepMath();
+        firstStress = false;
+      } else {
+        const intro = k === 0
+          ? '<p>Now the real stories start. Take your time and read normally.</p>'
+          : `<p><b>There is no time limit and no score in this part.</b></p><p>Take your time and read normally, like in Part 1.</p>`;
+        await page(`${part.label} of ${parts.length}`, intro, `Start ${part.label}`);
+      }
+      await runPart(part.code, part.stories, part.label);
+      await stepStressRating(`after_${part.code}`, part.label);
     }
     await stepEndQuestions();
     await stepDebrief(false);

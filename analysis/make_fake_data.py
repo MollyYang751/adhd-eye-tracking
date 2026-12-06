@@ -18,15 +18,16 @@ W, H = 1440, 900
 def one_person(pid, rng, folder):
     gaze, sents, t = [], [], 1000.0
     stress_effect = rng.uniform(0.3, 1.0)  # how much stress changes this person
-    for part in ["A", "B", "C"]:
-        s_eff = stress_effect if part == "B" else 0.0
-        for k in range(3 if part == "C" else 9):
+    for part in ["A1", "B1", "A2", "B2", "A3"]:
+        stressed = part.startswith("B")
+        s_eff = stress_effect if stressed else 0.0
+        for k in range(12):
             story = f"{part}{k:02d}"
             for n in (1, 2, 3):
                 chars = int(rng.integers(30, 52))
                 width = chars * 25
                 box = [W / 2 - width / 2, H / 2 - 36, W / 2 + width / 2, H / 2 + 36]
-                dur = chars * rng.normal(70, 10) * (0.75 if part == "B" else 1.0)
+                dur = chars * rng.normal(70, 10) * (0.75 if stressed else 1.0)
                 t0 = t
                 n_pts = int(dur / 33)
                 for i in range(n_pts):
@@ -51,8 +52,9 @@ def one_person(pid, rng, folder):
             t += 3000
     a = int(rng.integers(10, 35))  # 0-100 stress scale
     session = {"participant": {"id": pid, "adhd": "diagnosed"}, "screen": {"width": W, "height": H},
-               "ratings": [{"when": "start", "stress": a}, {"when": "after_A", "stress": a},
-                           {"when": "after_B", "stress": a + int(rng.integers(15, 45))}, {"when": "after_C", "stress": a}],
+               "ratings": [{"when": "start", "stress": a}] + [
+                   {"when": f"after_{p}", "stress": a + (int(rng.integers(15, 45)) if p.startswith("B") else int(rng.integers(-5, 6)))}
+                   for p in ["A1", "B1", "A2", "B2", "A3"]],
                "calibrations": [{"name": "1", "error_px": int(rng.integers(80, 180))}, {"name": "2", "error_px": int(rng.integers(80, 180))}],
                "fake_data": True}
     pd.DataFrame(gaze).to_csv(folder / f"{pid}_gaze.csv", index=False)

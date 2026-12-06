@@ -1,7 +1,7 @@
 # ADHD reading and stress study (v5, one-line version)
 
 A website for our class project. People read short stories **one sentence at a time, in big letters**.
-The webcam follows their eyes. We compare **Part A (calm)** with **Part B (stress)**.
+The webcam follows their eyes. There are **5 parts: calm, stress, calm, stress, calm**. We compare the calm parts with the stress parts.
 
 - Live site: https://mollyyang751.github.io/adhd-eye-tracking/app/
 - Practice run: https://mollyyang751.github.io/adhd-eye-tracking/app/?demo=1
@@ -18,7 +18,7 @@ With **one short sentence in the middle, in big letters**, we only ask:
 Hutt et al. (2023, *Behavior Research Methods*) used the same idea: one sentence per screen,
 big areas, and simple gaze features.
 
-## The session (about 20 to 25 minutes)
+## The session (about 25 to 35 minutes)
 
 | Step | What happens |
 |---|---|
@@ -26,48 +26,56 @@ big areas, and simple gaze features.
 | 2. About you | ID, ADHD (yes / think so / no), glasses |
 | 3. Camera check | Face in the green box |
 | 4. Calibration | Look at 9 dots, then 4 test dots measure the error. **Repeats until the error is 150 px or less** (up to 5 tries) |
-| 5. Stress rating 1 | "How stressed do you feel right now?" 0–100% |
+| 5. Stress rating | "How stressed do you feel right now?" 0–100% |
 | 6. Practice | 1 story |
-| 7. **Part A (calm)** | 12 stories. No time limit. No feedback. |
-| 8. Stress rating 2 | "Looking back…" about Part A, 0–100% |
-| 9. Break + calibration | 30 s rest, then the dots again |
-| 10. **Part B (stress)** | 12 other stories in 4 blocks: warning, countdown, answer feedback, block messages |
-| 11. Stress rating 3 | "Looking back…" about Part B, 0–100% |
-| 11b. **Part C (calm again)** | 3 more stories, no time limit, no feedback (checks tiredness) |
-| 11c. Stress rating 4 | "Looking back…" about Part C, 0–100% |
-| 12. Last question | "Did you believe the score?" |
-| 13. Debrief | Tells the truth: the comparison was not real. **The 4 data files are sent to your Google Drive** (if that fails, they download). |
+| 7. **Part 1 (calm, A1)** | 12 stories. No time limit. No feedback. |
+| 8. **Part 2 (stress, B1)** | 12 other stories in 4 blocks: warning, countdown, answer feedback, block messages |
+| 9. **Part 3 (calm, A2)** | 12 stories, like Part 1 |
+| 10. Calibration again | The dots again, in the middle of the session |
+| 11. **Part 4 (stress, B2)** | 12 stories, like Part 2 |
+| 12. **Part 5 (calm, A3)** | 12 stories, like Part 1 |
+| After each part | "Looking back, how stressed did you feel…?" 0–100%, then a 20 s break |
+| 13. Last question | "Did you believe the score?" |
+| 14. Debrief | Tells the truth: the comparison was not real. **The 4 data files are sent to your Google Drive** (if that fails, they download). |
+
+Time per part (from the first real test): a calm story takes about 13–20 s and a stress story about 20 s,
+so one part is about 3–5 minutes. All 60 stories are used (5 parts × 12). Change `storiesPerPart`,
+`partOrder`, `breakBetweenPartsMs` and `recalibrateAfterPart` in `app/config.js`.
+
+**Why 5 alternating parts?** If stress always came after calm (A then B), a change in the eyes could be
+stress **or** just tiredness (order effect). With calm–stress–calm–stress–calm, every stress part has a calm part
+before and after it, and calm parts are spread over the whole session. Similar designs alternate rest and stress
+blocks of a few minutes, for example the MIST (Dedovic et al., 2005).
 
 Each story: a dot in the middle (fixes tracker drift) → 3 sentences (press **Space** for the next) →
 "What happens next?" with 3 big answer boxes.
 
-**Part B stress follows a published method:** Almazrouei, Morgan & Dror (2022), *A method to induce stress
+**The stress parts follow a published method:** Almazrouei, Morgan & Dror (2022), *A method to induce stress
 in human subjects in online research environments*, Behavior Research Methods 55(5), 2575–2582.
 In their study, the stress group felt much more stressed than the calm group (stress rating 73% vs 31%).
 
-| Their stress group | Our Part B |
+| Their stress group | Our stress parts (Parts 2 and 4) |
 |---|---|
 | Warning: performance is being monitored | Same: "your performance in this part is being monitored and recorded" |
-| Questions with a time limit | Countdown bar on each sentence (115% of the person's own median Part A reading speed: tight, but most sentences fit) and question (at least 6 s) |
+| Questions with a time limit | Countdown bar on each sentence (115% of the person's own median reading speed in the calm parts before: tight, but most sentences fit) and question (at least 6 s) |
 | Feedback after each answer: grey "OK", red "wrong", red "time out" | Same: grey **OK**, red **Wrong**, red **Time out** |
-| 3 blocks of 8 questions | 4 blocks of 3 stories |
+| 3 blocks of 8 questions | 4 blocks of 3 stories in each stress part |
 | After each block: 3 of 8 or fewer correct → a message comparing them with other participants; else a neutral message | Same rule (37.5% or fewer correct): "This is lower than most other participants." Else: "Please continue with the next block." |
-| Calm group: same kind of questions, no time limit, no feedback | Our Part A |
-| Stress rating 0–100%: "Looking back, how stressed did you feel…?" | Same, after Part A and after Part B (plus one at the start) |
+| Calm group: same kind of questions, no time limit, no feedback | Our calm parts (Parts 1, 3, 5) |
+| Stress rating 0–100%: "Looking back, how stressed did you feel…?" | Same, after every part (plus one at the start) |
 
 Differences from the paper (say these in the report): their study compared two different groups of people;
-we compare Part A and Part B in the same person. Their tasks were math and general knowledge questions; ours are
+we compare calm and stress parts in the same person. Their tasks were math and general knowledge questions; ours are
 reading stories. They also used the STAI anxiety questionnaire; we left it out because it is copyrighted.
 The exact wording of their messages is in their supplementary file; our wording is close, but not copied.
 
 Extra stressors that are **not** in the paper are ready but turned off in `app/config.js`:
 a fake score bar, mental math, sounds, and a "your results will be compared" message.
 
-There are two story lists in `app/stories.js`: **easy** (`STORIES`) and **hard** (`HARD_STORIES`,
+There are two story lists in `app/stories.js`: **easy** (`STORIES`, 20) and **hard** (`HARD_STORIES`, 60,
 TOEFL-style words, longer sentences, and 3 answers that all sound possible at first).
-`partAStories` and `partBStories` in `app/config.js` choose the list for each part.
-When both parts use the same list, it is split in two differently for each person (mixed by their ID),
-so the two parts are equally hard on average.
+`storyList` in `app/config.js` chooses the list. It is mixed differently for each person (by their ID)
+and split into the 5 parts, so the parts are equally hard on average.
 
 ## Settings in the address
 
@@ -110,9 +118,9 @@ For your own tests, add `nosend=1` to the address.
 | File | One row = | Main columns |
 |---|---|---|
 | `P01_gaze.csv` | one gaze point (~30 per second) | `t_ms`, `phase`, `part`, `story_id`, `sentence_n`, `gx`, `gy` (gaze, drift-fixed), `eye_open`, `face_x`, `face_y`, `face_w` |
-| `P01_sentences.csv` | one sentence | `part`, `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
+| `P01_sentences.csv` | one sentence | `part` (A1, B1, A2, B2, A3; A = calm, B = stress), `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
 | `P01_answers.csv` | one question | `correct`, `rt_ms`, `timed_out` |
-| `P01_session.json` | the whole session | stress ratings (0–100: start, after A, B, C), Part B block results (`blocks`), calibration error, drift checks, settings |
+| `P01_session.json` | the whole session | stress ratings (0–100: start, after_A1, after_B1, after_A2, after_B2, after_A3), stress part block results (`blocks`), `parts`, `story_order`, calibration error, drift checks, settings |
 
 The webcam video is **not** saved. Everything runs in the browser.
 
@@ -131,12 +139,11 @@ Blinks and head movement come from the same face model inside WebGazer.
   (with `?demo=1&showgaze=1`) and check the calibration error.
 - The analysis runs on fake data (`make_fake_data.py`) and on one test session.
 
-## Why Part C?
+## How the analysis uses the 5 parts
 
-Part B always comes after Part A. So if the eyes change in Part B, a professor can ask:
-"Was it stress, or were they just tired?" Part C answers this. It is calm again, like Part A.
-- The eyes go **back to normal** in C → the Part B change was probably **stress**.
-- The eyes **stay changed** in C → it was probably **tiredness**.
+- **Calm vs stress:** all calm parts (A1, A2, A3) against both stress parts (B1, B2).
+- **Recovery:** B1 vs A2 and B2 vs A3. If the eyes go **back to normal** in the next calm part, the change was probably **stress**.
+- **Tiredness:** A1 vs A3 (both calm, start and end). If they are similar, tiredness did not change the eyes much.
 
 ## Calibration goal
 
@@ -149,17 +156,17 @@ After 5 tries the study continues anyway, so nobody gets stuck, and `calibration
 ## Exclusion rule (decided before data collection)
 
 A person is **removed from the analysis** if the final calibration error is **above 200 px**
-in any calibration round (the last try of round 1 and of round 2 counts).
+in any calibration round (the last try of round 1 and of round 2 counts; round 2 is before Part 4).
 `analysis/features.py` applies this rule and lists removed people in `excluded.csv`.
 Write this rule in your report as decided **before** looking at the results. Do not change it later.
 
 ## Limits to write in the report
 
-- Part B always comes after Part A. Part C (calm again) helps check tiredness, but does not fully remove the order effect.
+- The order is always the same (calm first). Alternating parts reduce the order effect, but stress may carry over a little into the next calm part (the 20 s break and the rating help).
 - **The timer changes reading itself.** Rushing changes eye movements even without stress. So reading time,
   and maybe some eye features, change partly because of the time limit. The analysis has an
   "eye features only" model, but this limit stays.
-- The countdown bar is at the top of the screen and may pull the eyes a little in Part B.
+- The countdown bar is at the top of the screen and may pull the eyes a little in the stress parts.
 - People do the study at home alone, so light and posture are not controlled (see the exclusion rule).
 - With 5 people, the smallest possible p value (Wilcoxon) is 0.0625. 6 or more people are better.
 - The stress method is adapted from Almazrouei et al. (2022), not copied (see the table above).
