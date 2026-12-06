@@ -15,7 +15,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6.2-monitoring-notice',
+  version: 'v6.3-words',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.

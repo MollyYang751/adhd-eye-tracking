@@ -32,6 +32,7 @@ const DATA = {
   calibrations: [],
   drift: [],
   sentences: [], // one row per sentence screen
+  words: [], // one row per word: where it was on the screen (pixels)
   answers: [], // one row per question
   math: [],
   blocks: [], // stress part block results and which message was shown
@@ -407,11 +408,18 @@ async function runPart(part, stories, label = 'Practice') {
     // The 3 sentences, one screen each.
     for (let n = 0; n < story.sentences.length; n++) {
       const text = story.sentences[n];
-      show(`<div class="sentence-wrap"><p class="sentence" id="sentence">${esc(text)}</p></div>
+      // Each word is in its own <span>, so we can save where every word is on the screen.
+      const words = text.split(' ');
+      show(`<div class="sentence-wrap"><p class="sentence" id="sentence">${words.map((w) => `<span class="w">${esc(w)}</span>`).join(' ')}</p></div>
             <p class="hint">Press <kbd>Space</kbd> for the next sentence</p>`);
       const el = document.getElementById('sentence');
       const fontPx = fitSentence(el);
       const box = el.getBoundingClientRect(); // area of interest (AOI) for the analysis
+      [...el.querySelectorAll('.w')].forEach((w, k) => {
+        const b = w.getBoundingClientRect();
+        DATA.words.push({ participant: DATA.participant.id, part, story_id: story.id, sentence_n: n + 1, word_n: k + 1, word: words[k],
+          left: Math.round(b.left), top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) });
+      });
       const limitMs = limits ? Math.max(CONFIG.stress.sentenceMinMs, CONFIG.stress.countdownFraction * limits.msPerChar * text.length) : 0;
       Tracker.setContext({ phase: 'sentence', part, story_id: story.id, sentence_n: n + 1 });
       const t0 = now();
@@ -526,7 +534,7 @@ async function stepEndQuestions() {
 }
 
 // ---------------------------------------------------------------------------
-// Saving: the 4 files are sent to Google Drive. If that fails (or no uploadUrl), they are downloaded.
+// Saving: the 5 files are sent to Google Drive. If that fails (or no uploadUrl), they are downloaded.
 // ---------------------------------------------------------------------------
 function toCsv(rows) {
   if (!rows.length) return '';
@@ -548,14 +556,15 @@ function files() {
     [`${id}_gaze.csv`, Tracker.csv(), 'text/csv'],
     [`${id}_sentences.csv`, toCsv(DATA.sentences), 'text/csv'],
     [`${id}_answers.csv`, toCsv(DATA.answers), 'text/csv'],
-    [`${id}_session.json`, JSON.stringify(DATA, null, 1), 'application/json'],
+    [`${id}_words.csv`, toCsv(DATA.words), 'text/csv'],
+    [`${id}_session.json`, JSON.stringify({ ...DATA, words: undefined }, null, 1), 'application/json'],
   ];
 }
 async function saveAll() {
   for (const [name, text, type] of files()) { download(name, text, type); await wait(400); }
 }
 
-// Sends the 4 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
+// Sends the 5 files to Google Drive (Apps Script web app). Returns true if Drive said "ok".
 async function sendToDrive() {
   if (!CONFIG.uploadUrl || URL_PARAMS.has('nosend')) return false;
   const body = JSON.stringify({
@@ -612,8 +621,8 @@ async function stepDebrief(stoppedEarly) {
   } else {
     status.className = 'note';
     status.textContent = CONFIG.uploadUrl && !URL_PARAMS.has('nosend')
-      ? 'The data could not be sent. 4 files are now downloading instead. Please send them to the researcher.'
-      : 'For the researcher: 4 files are now downloading (gaze, sentences, answers, session). Check the Downloads folder.';
+      ? 'The data could not be sent. 5 files are now downloading instead. Please send them to the researcher.'
+      : 'For the researcher: 5 files are now downloading (gaze, sentences, answers, words, session). Check the Downloads folder.';
     again.textContent = 'Download the files again';
     await saveAll();
   }

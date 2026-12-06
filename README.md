@@ -36,7 +36,7 @@ big areas, and simple gaze features.
 | 12. **Part 5 (calm, A3)** | 12 stories, like Part 1 |
 | After each part | "Looking back, how stressed did you feel…?" 0–100%, then "Looking back, how distracted were you…?" 0–100% (0 = fully focused, 100 = mind on other things all the time), then a 20 s break |
 | 13. Last question | "Did you believe the score?" |
-| 14. Debrief | Tells the truth: the comparison was not real. **The 4 data files are sent to your Google Drive** (if that fails, they download). |
+| 14. Debrief | Tells the truth: the comparison was not real. **The 5 data files are sent to your Google Drive** (if that fails, they download). |
 
 Time per part (from the first real test): a calm story takes about 13–20 s and a stress story about 20 s,
 so one part is about 3–5 minutes. All 60 stories are used (5 parts × 12). Change `storiesPerPart`,
@@ -107,9 +107,9 @@ analysis/
   make_fake_data.py  fake data for practice
 ```
 
-## Data files (4 per person, sent to your Google Drive)
+## Data files (5 per person, sent to your Google Drive)
 
-At the end, the app sends the 4 files to the folder **"ADHD eye tracking data"** in your Google Drive
+At the end, the app sends the 5 files to the folder **"ADHD eye tracking data"** in your Google Drive
 (one folder per session). Setup: **[google-drive/SETUP.md](google-drive/SETUP.md)** (one time, about 5 minutes).
 If sending fails, or `uploadUrl` in `app/config.js` is empty, the files download on the participant's computer instead.
 For your own tests, add `nosend=1` to the address.
@@ -120,6 +120,7 @@ For your own tests, add `nosend=1` to the address.
 | `P01_gaze.csv` | one gaze point (~30 per second) | `t_ms`, `phase`, `part`, `story_id`, `sentence_n`, `gx`, `gy` (gaze, drift-fixed), `eye_open`, `face_x`, `face_y`, `face_w` |
 | `P01_sentences.csv` | one sentence | `part` (A1, B1, A2, B2, A3; A = calm, B = stress), `duration_ms`, `time_limit_ms`, `timed_out`, `box_left/top/right/bottom` (where the sentence was) |
 | `P01_answers.csv` | one question | `correct`, `rt_ms`, `timed_out` |
+| `P01_words.csv` | one word on one sentence screen | `part`, `story_id`, `sentence_n`, `word_n`, `word`, `left`, `top`, `right`, `bottom` (where the word was, in screen pixels, the same pixels as `gx`, `gy` in the gaze file) |
 | `P01_session.json` | the whole session | stress ratings (0–100: start, after_A1, after_B1, after_A2, after_B2, after_A3), distraction ratings (`distraction`: after each part, 0–100), stress part block results (`blocks`), `parts`, `story_order`, calibration error, drift checks, settings |
 
 The webcam video is **not** saved. Everything runs in the browser.
@@ -132,7 +133,7 @@ Blinks and head movement come from the same face model inside WebGazer.
 
 ## What is tested
 
-- The whole session runs from start to end with mouse gaze (`?mouse=1`), and all 4 files download.
+- The whole session runs from start to end with mouse gaze (`?mouse=1`), and all 5 files download.
 - WebGazer starts, finds the face, and saves gaze, eye openness and head data, tested with the DEMO01 video
   as a fake camera.
 - **Not yet tested with a real person looking at the dots.** Please do one practice run yourself first

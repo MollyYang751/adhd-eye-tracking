@@ -1,6 +1,6 @@
 # Get the data in your Google Drive (one time, about 5 minutes)
 
-At the end of the study, the app sends the 4 files to **your Google Drive**.
+At the end of the study, the app sends the 5 files to **your Google Drive**.
 You do not need a server. It is free.
 
 ## Steps
@@ -31,7 +31,7 @@ You do not need a server. It is free.
 
 ## Good to know
 
-- If sending fails (for example, no internet), the 4 files are **downloaded** on the participant's computer instead, like before. Ask them to send you the files.
+- If sending fails (for example, no internet), the 5 files are **downloaded** on the participant's computer instead, like before. Ask them to send you the files.
 - For your own test runs, add `nosend=1` to the address, so your Drive does not fill up with tests:
   `.../app/?demo=1&nosend=1`
 - The key `adhd-study-2026` must be the same in `Code.gs` and `app/config.js`. It only stops random visitors. It is not a real password.

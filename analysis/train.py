@@ -34,7 +34,8 @@ from sklearn.preprocessing import StandardScaler
 # countdown cuts reading time, so time alone would "give away" the answer.
 EYE_FEATURES = ["on_sentence", "off_screen", "dist_from_line_y", "dispersion", "unique_points",
                 "spread_x", "spread_y", "left_to_right", "jump_size", "big_jumps_per_s",
-                "eye_open", "blinks_per_min", "head_move", "face_size", "face_found"]
+                "eye_open", "blinks_per_min", "head_move", "face_size", "face_found",
+                "words_reached", "last_word_reached", "on_words"]
 TIME_FEATURES = ["duration_s", "ms_per_char"]
 
 
@@ -98,7 +99,7 @@ def compare_two(df, lines, column, first, second, title, note=""):
     lines.append(f"## {title}\n")
     lines.append(f"{'feature':20s} {first + ' mean':>12s} {second + ' mean':>12s} {'people ' + second + ' higher':>18s} {'p':>7s}")
     rows = []
-    for c in EYE_FEATURES + TIME_FEATURES:
+    for c in [c for c in EYE_FEATURES + TIME_FEATURES if c in df]:
         m = df.groupby(["participant", column])[c].mean().unstack()
         if not {first, second} <= set(m.columns):
             continue
@@ -159,11 +160,14 @@ def main():
 
     lines.append("## 3. AI model: calm or stress? Leave-one-person-out\n")
     # All 5 parts are used: calm parts = 0, stress parts = 1.
+    for c in EYE_FEATURES + TIME_FEATURES:  # older data has no word features
+        if c not in df:
+            df[c] = np.nan
     z = per_person_z(df, EYE_FEATURES + TIME_FEATURES)
     models = {
         "chance (always guess the most common)": DummyClassifier(strategy="most_frequent"),
-        "logistic regression": make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression(max_iter=1000)),
-        "random forest": make_pipeline(SimpleImputer(), RandomForestClassifier(n_estimators=300, min_samples_leaf=3, random_state=0)),
+        "logistic regression": make_pipeline(SimpleImputer(keep_empty_features=True), StandardScaler(), LogisticRegression(max_iter=1000)),
+        "random forest": make_pipeline(SimpleImputer(keep_empty_features=True), RandomForestClassifier(n_estimators=300, min_samples_leaf=3, random_state=0)),
     }
     results = []
     for feats, label in [(EYE_FEATURES, "eye features only"), (EYE_FEATURES + TIME_FEATURES, "eye + reading time")]:

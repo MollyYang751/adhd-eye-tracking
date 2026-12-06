@@ -22,8 +22,8 @@ python train.py fake_data
 
 ## 3. Your real data
 
-1. After each session, find the 4 files in your Google Drive (folder "ADHD eye tracking data") or in the Downloads folder (for example `P01_gaze.csv`,
-   `P01_sentences.csv`, `P01_answers.csv`, `P01_session.json`).
+1. After each session, find the 5 files in your Google Drive (folder "ADHD eye tracking data") or in the Downloads folder (for example `P01_gaze.csv`,
+   `P01_sentences.csv`, `P01_answers.csv`, `P01_words.csv`, `P01_session.json`).
 2. Put the files of **all** people into **one** folder, for example `my_data`.
 3. Run:
 
@@ -60,6 +60,11 @@ This rule was set before data collection. Do not change it after you see the res
 | `big_jumps_per_s` | big, fast gaze jumps per second |
 | `blinks_per_min` | blinks per minute |
 | `head_move` | how much the head moves |
+| `words_reached` | part of the words in the sentence that got at least one gaze point (from `P01_words.csv`) |
+| `last_word_reached` | 1 = the eyes got to the last word |
+| `on_words` | part of the time the gaze is on or near a word |
+
+Word features are coarse: webcam gaze is off by about 150 px, which is 1–2 words.
 
 **Part 2b and 2c, recovery (B1 vs A2, B2 vs A3).** After each stress part comes a calm part. If a feature
 changed in the stress part and goes **back** in the next calm part, the change was probably stress, not tiredness.
