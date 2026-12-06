@@ -15,7 +15,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6.1-distraction',
+  version: 'v6.2-monitoring-notice',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -72,6 +72,7 @@ const CONFIG = {
   stress: {
     // Almazrouei 1) Warning before Part B: "your performance is being monitored".
     monitoringWarning: true,
+    monitoringNoticeMs: 4000, // the notice is shown alone; the button works after this time
     // Almazrouei 2) Feedback after every answer.
     answerFeedback: true,
     answerFeedbackMs: 1500,

@@ -56,7 +56,7 @@ In their study, the stress group felt much more stressed than the calm group (st
 
 | Their stress group | Our stress parts (Parts 2 and 4) |
 |---|---|
-| Warning: performance is being monitored | Same: "your performance in this part is being monitored and recorded" |
+| Warning: performance is being monitored | Same, made hard to miss: before each stress part, a big red screen alone: "Your performance in Part N is being monitored and recorded", plus "Your behavior will be monitored by the researcher", "Your responses will be recorded", "Your speed and your answers will be checked". The button works only after 4 s (`monitoringNoticeMs`). The debrief says nobody watched live. |
 | Questions with a time limit | Countdown bar on each sentence (115% of the person's own median reading speed in the calm parts before: tight, but most sentences fit) and question (at least 6 s) |
 | Feedback after each answer: grey "OK", red "wrong", red "time out" | Same: grey **OK**, red **Wrong**, red **Time out** |
 | 3 blocks of 8 questions | 4 blocks of 3 stories in each stress part |

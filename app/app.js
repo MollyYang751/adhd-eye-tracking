@@ -102,6 +102,26 @@ async function page(title, html, button = 'Next') {
   return waitFor({ clicks: '.btn', keys: [] });
 }
 
+// Monitoring notice before each stress part (Almazrouei et al., 2022): alone on the screen,
+// big and red, and the button only works after monitoringNoticeMs, so nobody can skip it.
+async function stepMonitoringNotice(part) {
+  Tracker.setContext({ phase: 'monitoring_notice', part: part.code, story_id: '', sentence_n: '' });
+  setTopbar({ visible: false });
+  show(`<div class="monitor-notice"><div class="monitor-icon" aria-hidden="true">!</div>
+    <h1>Your performance in ${part.label} is being<br>monitored and recorded.</h1>
+    <ul class="monitor-list">
+      <li>Your behavior will be <b>monitored by the researcher</b>.</li>
+      <li>Your responses will be <b>recorded</b>.</li>
+      <li>Your speed and your answers will be <b>checked</b>.</li>
+    </ul>
+    <button class="btn" id="notice-ok" disabled>I understand</button></div>`);
+  const ok = document.getElementById('notice-ok');
+  await pause(CONFIG.stress.monitoringNoticeMs);
+  ok.disabled = false;
+  await waitFor({ clicks: '#notice-ok' });
+  logEvent('monitoring_notice', { part: part.code });
+}
+
 // The thin bar at the top. Same place in calm and stress parts, so the screen looks the same.
 function setTopbar({ left = '', right = '', visible = true } = {}) {
   topbar.hidden = !visible;
@@ -573,8 +593,10 @@ async function stepDebrief(stoppedEarly) {
     ${usedFake ? `<p><b>Important:</b> the score in the parts with a time limit was <b>not real</b>. Everyone saw a score below average, on purpose.
       We wanted to see how reading changes under stress. Your real reading was fine.</p>` : ''}
     ${CONFIG.stress.blockFeedback ? `<p><b>Important:</b> in the parts with a time limit, the message "lower than most other participants" was <b>not a real comparison</b>.
-      It was shown to everyone who got few answers right, on purpose. Nobody was really monitoring you.
+      It was shown to everyone who got few answers right, on purpose.
       We wanted to see how reading changes under stress.</p>` : ''}
+    ${CONFIG.stress.monitoringWarning ? `<p><b>Important:</b> the messages "your behavior will be monitored by the researcher" were part of the stress, on purpose.
+      <b>Nobody watched you live.</b> Only the numbers (gaze points, times and answers) are saved, and the researcher looks at them later, without video.</p>` : ''}
     ${CONFIG.stress.countdown ? '<p>The time limits were also set to be a little too short, on purpose.</p>' : ''}
     <p>Please don't tell other people about this before they take part.</p>
     <p id="save-status" class="warn-box">Sending your data... Please do not close this page yet.</p>
@@ -664,7 +686,10 @@ async function main() {
       }
       if (part.type === 'stress') {
         let intro = `<p>In ${part.label}, you read more stories in the same way.</p>`;
-        if (s.monitoringWarning) intro = '<p class="warn-box"><b>Please note: your performance in this part is being monitored and recorded.</b></p>' + intro;
+        if (s.monitoringWarning) {
+          await stepMonitoringNotice(part);
+          intro = '<p class="warn-box"><b>Remember: your performance in this part is being monitored and recorded.</b></p>' + intro;
+        }
         if (s.answerFeedback) intro += '<p>After each question, you will see if your answer was OK.</p>';
         const nBlocks = Math.ceil(part.stories.length / s.storiesPerBlock);
         if (s.blockFeedback) intro += `<p>This part has ${nBlocks} ${nBlocks === 1 ? 'block' : 'blocks'}. After each block, you will see your result.</p>`;

@@ -109,3 +109,13 @@ kbd { border: 1px solid #aeb3ba; border-bottom-width: 2px; border-radius: 4px; p
 .vas.untouched::-moz-range-thumb { opacity: 0; }
 .btn:disabled { background: #a9b3c1; border-color: #a9b3c1; cursor: not-allowed; }
 .ok-box { padding: 10px 14px; color: #1d5e2c; background: #e7f4ea; border-radius: 5px; font-weight: 600; }
+
+/* Monitoring notice before each stress part: alone, big, red */
+.monitor-notice { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 24px; background: var(--warn-soft); border: 10px solid var(--warn); }
+.monitor-notice h1 { font-size: 44px; line-height: 1.25; color: var(--warn); margin: 24px 0 12px; }
+.monitor-notice p { font-size: 22px; margin: 0; }
+.monitor-icon { width: 96px; height: 96px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 64px; font-weight: 700;
+  line-height: 96px; }
+.monitor-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 22px; line-height: 1.6; }
+.monitor-notice .btn { margin-top: 28px; font-size: 20px; }
