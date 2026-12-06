@@ -16,7 +16,7 @@ const URL_PARAMS = new URLSearchParams(location.search);
 const DEMO = URL_PARAMS.has('demo');
 
 const CONFIG = {
-  version: 'v6.5-auto-id',
+  version: 'v6.6-timer-floor',
 
   // ---------- Stories ----------
   // Each story = 3 sentences (one per screen) + 1 question.
@@ -103,6 +103,10 @@ const CONFIG = {
     // Part A sentences faster than this (ms per letter) are not used for the time limit:
     // nobody can read that fast, so Space was pressed without reading. 20 ms/letter ≈ 1.3 s for a 65-letter sentence.
     minMsPerChar: 20,
+    // The time limit is never based on a speed faster than this (ms per letter). About 40 ms per letter
+    // is normal adult reading (about 250 words per minute). So a 65-letter sentence always gets at
+    // least 1.15 x 40 x 65 = 3.0 s, even if the person rushed through the calm parts.
+    minLimitMsPerChar: 40,
     questionMinMs: 6000, // a question always gets at least 6 seconds
     // Used only if Part A has no times (for example, skipped in testing).
     fallbackMsPerChar: 55,

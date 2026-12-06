@@ -424,7 +424,9 @@ function partBLimits() {
   const msPerChar = median(a.map((x) => x.duration_ms / x.chars));
   const qMs = median(q.map((x) => x.rt_ms));
   return {
-    msPerChar: Number.isFinite(msPerChar) ? msPerChar : s.fallbackMsPerChar,
+    // Never faster than normal adult reading (minLimitMsPerChar), even if the calm parts were rushed.
+    msPerChar: Math.max(s.minLimitMsPerChar, Number.isFinite(msPerChar) ? msPerChar : s.fallbackMsPerChar),
+    own_msPerChar: Number.isFinite(msPerChar) ? msPerChar : null,
     questionMs: Math.max(s.questionMinMs, s.countdownFraction * (Number.isFinite(qMs) ? qMs : s.fallbackQuestionMs)),
   };
 }
