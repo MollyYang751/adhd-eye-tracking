@@ -70,6 +70,26 @@ def stress_check(df, lines):
         lines.append(f"Wilcoxon p = {wilcoxon(diff).pvalue:.3f}")
     lines.append(f"People who felt MORE stress after the stress parts: {(diff > 0).sum()} of {len(diff)}")
     lines.append("")
+    distraction_check(df, lines)
+
+
+def distraction_check(df, lines):
+    """Self-reported distraction (0-100) after each part: higher in the stress parts?"""
+    cols = [c for c in df.columns if c.startswith("distraction_after_")]
+    if not cols:
+        return
+    r = df.groupby("participant")[cols].first()
+    lines.append("## 1b. Distraction check (0-100 self-report after each part)\n")
+    lines.append(r.to_string() + "\n")
+    calm = [c for c in cols if c.startswith("distraction_after_A")]
+    stress = [c for c in cols if c.startswith("distraction_after_B")]
+    if calm and stress:
+        diff = (r[stress].mean(axis=1) - r[calm].mean(axis=1)).dropna()
+        lines.append(f"Stress parts minus calm parts (each person): mean {diff.mean():+.1f}")
+        if len(diff) >= 5 and (diff != 0).any():
+            lines.append(f"Wilcoxon p = {wilcoxon(diff).pvalue:.3f}")
+        lines.append(f"People who felt MORE distracted in the stress parts: {(diff > 0).sum()} of {len(diff)}")
+    lines.append("")
 
 
 def compare_two(df, lines, column, first, second, title, note=""):

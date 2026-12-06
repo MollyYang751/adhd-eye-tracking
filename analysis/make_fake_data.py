@@ -55,6 +55,8 @@ def one_person(pid, rng, folder):
                "ratings": [{"when": "start", "stress": a}] + [
                    {"when": f"after_{p}", "stress": a + (int(rng.integers(15, 45)) if p.startswith("B") else int(rng.integers(-5, 6)))}
                    for p in ["A1", "B1", "A2", "B2", "A3"]],
+               "distraction": [{"when": f"after_{p}", "distraction": int(rng.integers(30, 70) if p.startswith("B") else rng.integers(10, 40))}
+                               for p in ["A1", "B1", "A2", "B2", "A3"]],
                "calibrations": [{"name": "1", "error_px": int(rng.integers(80, 180))}, {"name": "2", "error_px": int(rng.integers(80, 180))}],
                "fake_data": True}
     pd.DataFrame(gaze).to_csv(folder / f"{pid}_gaze.csv", index=False)

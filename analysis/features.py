@@ -111,6 +111,7 @@ def person_features(folder, pid):
     screen_h = session["screen"]["height"]
     info = session.get("participant", {})
     ratings = {r["when"]: r["stress"] for r in session.get("ratings", [])}
+    distraction = {d["when"]: d["distraction"] for d in session.get("distraction", [])}
     # The person's normal eye openness (median over the whole session)
     normal_eye = pd.to_numeric(gaze["eye_open"], errors="coerce").median()
 
@@ -129,6 +130,8 @@ def person_features(folder, pid):
         }
         # One column per stress rating: rating_start, rating_after_A1, rating_after_B1, ...
         row.update({f"rating_{when}": value for when, value in ratings.items()})
+        # One column per distraction rating: distraction_after_A1, distraction_after_B1, ...
+        row.update({f"distraction_{when}": value for when, value in distraction.items()})
         row.update(sentence_features(g, s, screen_w, screen_h, normal_eye))
         rows.append(row)
     return rows

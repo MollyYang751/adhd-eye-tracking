@@ -27,7 +27,8 @@ const DATA = {
   url: location.href,
   screen: { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio },
   participant: {},
-  ratings: [], // stress 0-10
+  ratings: [], // stress 0-100
+  distraction: [], // distraction 0-100, after each part
   calibrations: [],
   drift: [],
   sentences: [], // one row per sentence screen
@@ -285,17 +286,13 @@ async function stepCalibration(name, tryN = 1) {
   return stepCalibration(name, tryN + 1);
 }
 
-// Stress rating 0-100% (VAS), like Almazrouei et al. (2022).
-// 'start' asks about now; after a part it asks "looking back" about that part, like the paper.
-async function stepStressRating(when, partName = '') {
-  Tracker.setContext({ phase: `rating_${when}`, part: '', story_id: '', sentence_n: '' });
+// One 0-100% slider (VAS) on its own page. Returns the answer (null if not touched).
+async function vasPage(phase, question, lowText, highText) {
+  Tracker.setContext({ phase, part: '', story_id: '', sentence_n: '' });
   setTopbar({ visible: false });
-  const question = partName
-    ? `Looking back, how stressed did you feel while reading the stories in ${partName}?`
-    : 'How stressed do you feel right now?';
   show(`<div class="page"><h1>${question}</h1>
     <input type="range" id="vas" class="vas untouched" min="0" max="100" step="1" value="50">
-    <div class="scale-labels"><span>0% = not stressed at all</span><span>100% = extremely stressed</span></div>
+    <div class="scale-labels"><span>${lowText}</span><span>${highText}</span></div>
     <p class="note">Click on the line to answer.</p>
     <button class="btn" id="vas-next" disabled>Next</button></div>`);
   const vas = document.getElementById('vas');
@@ -303,7 +300,24 @@ async function stepStressRating(when, partName = '') {
   vas.addEventListener('input', () => { vas.classList.remove('untouched'); next.disabled = false; });
   const r = await waitFor({ clicks: '#vas-next' });
   const touched = !vas.classList.contains('untouched');
-  DATA.ratings.push({ when, stress: touched ? Number(vas.value) : null, scale: '0-100', question, t_ms: r.t_ms });
+  return { value: touched ? Number(vas.value) : null, t_ms: r.t_ms };
+}
+
+// Stress rating 0-100% (VAS), like Almazrouei et al. (2022).
+// 'start' asks about now; after a part it asks "looking back" about that part, like the paper.
+// After a part, a second page asks how distracted the person was (self-report of distraction).
+async function stepStressRating(when, partName = '') {
+  const question = partName
+    ? `Looking back, how stressed did you feel while reading the stories in ${partName}?`
+    : 'How stressed do you feel right now?';
+  const r = await vasPage(`rating_${when}`, question, '0% = not stressed at all', '100% = extremely stressed');
+  DATA.ratings.push({ when, stress: r.value, scale: '0-100', question, t_ms: r.t_ms });
+  if (partName && CONFIG.distractionRating) {
+    const dq = `Looking back, how distracted were you while reading the stories in ${partName}?`;
+    const d = await vasPage(`distraction_${when}`, dq,
+      '0% = fully focused on the stories', '100% = my mind was on other things all the time');
+    DATA.distraction.push({ when, distraction: d.value, scale: '0-100', question: dq, t_ms: d.t_ms });
+  }
 }
 
 // Place the sentence on one line, as big as possible.
