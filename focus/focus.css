@@ -1,0 +1,32 @@
+/* Extra look for the focus timer prototype. The rest comes from ../app/style.css. */
+
+/* Live "Focus AI" meter, top left (can be hidden with ?meter=0) */
+#meter { position: fixed; left: 12px; top: 12px; z-index: 20; display: flex; align-items: center; gap: 8px;
+  padding: 6px 10px; font-size: 13px; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+.meter-dot { width: 10px; height: 10px; border-radius: 50%; background: #2e8b57; }
+#meter.mid .meter-dot { background: #e0a100; }
+#meter.high .meter-dot { background: var(--warn); }
+.meter-bar { width: 80px; height: 6px; background: #e6e8ea; border-radius: 3px; overflow: hidden; }
+.meter-fill { display: block; height: 100%; width: 0; background: var(--muted); transition: width 0.4s; }
+
+/* Focus sprint banner (the "mild pressure" nudge) */
+#sprint-banner { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 8px 18px;
+  font-size: 18px; font-weight: 700; color: #7a4b00; background: #fff4d6; border: 1px solid #e0a100; border-radius: 20px; }
+#countdown { top: 0; height: 8px; }
+
+/* Training result: feature weights as bars */
+.weights { margin: 16px 0; }
+.wrow { display: grid; grid-template-columns: 260px 1fr 60px; gap: 10px; align-items: center; font-size: 15px; margin: 4px 0; }
+.wtrack { position: relative; height: 12px; background: #f0f1f2; border-radius: 3px; }
+.wbar { position: absolute; left: 0; top: 0; height: 100%; border-radius: 3px; }
+.wbar.pos { background: var(--warn); }
+.wbar.neg { background: var(--accent); }
+.wrow.note { margin-top: -4px; font-size: 12px; }
+.big-num { font-size: 40px; font-weight: 700; margin: 0; line-height: 1.1; }
+.stats { display: flex; gap: 36px; flex-wrap: wrap; margin: 16px 0; }
+.stats div { flex: 1 1 140px; }
+.stats .note { margin: 4px 0 0; font-size: 13px; line-height: 1.3; }
+.timeline { width: 100%; height: 160px; border: 1px solid var(--line); background: #fff; }
+.legend { font-size: 13px; color: var(--muted); }
+.task-box { padding: 14px 18px; background: #eef3fb; border-radius: 6px; font-size: 20px; }
+.feedback-q { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
