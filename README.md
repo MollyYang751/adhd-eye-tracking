@@ -1,4 +1,43 @@
-# ADHD reading and stress study (v5, one-line version)
+# ADHD, stress and eye movements: a webcam eye-tracking study
+
+Class project for **Mobile Health: Sensing, AI, and Human-Centered Design** (Columbia, Fall 2026).
+
+**Question:** when people feel stressed while reading, do their eyes move differently?
+And can a simple AI tell calm reading from stressed reading, using only a normal webcam?
+
+**Short answer (5 people):** stress changed posture more than the eyes. People leaned closer to the screen.
+The eyes were a little **slower and more fixed**, not more chaotic. An AI with all features was a bit better
+than guessing (AUC 0.69). With eye features only, it was close to guessing. See [`results/`](results/).
+
+## What is in this repo
+
+| Folder | What it is |
+|---|---|
+| [`app/`](app/) | The study website (webcam eye tracking, 5 parts: calm, stress, calm, stress, calm). Live: https://mollyyang751.github.io/adhd-eye-tracking/app/ |
+| [`focus/`](focus/) | **Focus Timer prototype**: AI notices distraction from your gaze and starts a short focus sprint. Live: https://mollyyang751.github.io/adhd-eye-tracking/focus/ |
+| [`analysis/`](analysis/) | Python code + Google Colab notebook: features, AI models, beginner guide ([GUIDE.md](analysis/GUIDE.md)) |
+| [`results/`](results/) | Group results and charts from the final presentation (no raw data) |
+| [`project-log/`](project-log/) | Short summaries of every work session: what we tried, what we decided, and why |
+| [`google-drive/`](google-drive/) | Script that saves study data to the researcher's Google Drive |
+| [`images/`](images/) | Screenshots of the apps and the recruiting picture |
+| [`old-v4/`](old-v4/) | Older version of the app (paragraph reading, before the redesign) |
+
+Older app versions are also in this repo's branches and pull requests (PR 1 to PR 15).
+
+## Privacy
+
+- **No raw data** (gaze files, session files) and no per-person tables are in this repo.
+- Participants were anonymous (random IDs like `P7K3Q`). No names, no video. Video stays on the participant's computer.
+- Reference papers are cited, not uploaded (copyright).
+
+## AI use
+
+We used Claude (an AI assistant by Anthropic) to help write code, analysis scripts and the project-log summaries.
+The study design decisions were made by the team. See [`project-log/`](project-log/) for details.
+
+---
+
+# Study app details (v6, one-line version)
 
 A website for our class project. People read short stories **one sentence at a time, in big letters**.
 The webcam follows their eyes. There are **5 parts: calm, stress, calm, stress, calm**. We compare the calm parts with the stress parts.

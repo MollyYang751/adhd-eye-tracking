@@ -26,6 +26,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -130,6 +131,23 @@ def leave_one_person_out(df, features, model, name):
             "balanced_accuracy": balanced_accuracy_score(truth, preds), "auc": auc, "per_person": per_person}
 
 
+def within_person(df, features, model, name):
+    """Easier test, inside ONE person: hide some stories, train on the other stories of the
+    same person, then guess the hidden ones (5 rounds). It shows if the eyes change at all
+    for this person. It does NOT show that the model works for a new person."""
+    aucs = {}
+    for person in sorted(df["participant"].unique()):
+        d = df[df["participant"] == person]
+        if d["stress"].nunique() < 2 or d["story_id"].nunique() < 5:
+            continue
+        probs = np.zeros(len(d))
+        for tr, te in GroupKFold(n_splits=5).split(d, d["stress"], d["story_id"]):
+            model.fit(d.iloc[tr][features], d.iloc[tr]["stress"])
+            probs[te] = model.predict_proba(d.iloc[te][features])[:, 1]
+        aucs[person] = roc_auc_score(d["stress"], probs)
+    return aucs
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "data")
     df = pd.read_csv(folder / "features.csv")
@@ -170,15 +188,32 @@ def main():
         "random forest": make_pipeline(SimpleImputer(keep_empty_features=True), RandomForestClassifier(n_estimators=300, min_samples_leaf=3, random_state=0)),
     }
     results = []
+    n_people = df["participant"].nunique()
     for feats, label in [(EYE_FEATURES, "eye features only"), (EYE_FEATURES + TIME_FEATURES, "eye + reading time")]:
         lines.append(f"### {label}")
+        if n_people < 2:
+            lines.append("Leave-one-person-out needs at least 2 people (better 5). Skipped for now.")
         for name, model in models.items():
+            if n_people < 2:
+                break
             r = leave_one_person_out(z, feats, model, name)
             r["features"] = label
             results.append(r)
             lines.append(f"{name:40s} accuracy {r['accuracy']:.2f}  balanced {r['balanced_accuracy']:.2f}  AUC {r['auc']:.2f}")
+            lines.append(f"{'':40s} per person: " + ", ".join(f"{k} {v:.2f}" for k, v in r["per_person"].items()))
         lines.append("")
-    lines.append("AUC: 0.5 = guessing, 1.0 = perfect. Compare every model with the 'chance' line.\n")
+    lines.append("AUC: 0.5 = guessing, 1.0 = perfect. Compare every model with the 'chance' line.")
+    if n_people < 5:
+        lines.append(f"WARNING: only {n_people} people. These numbers are NOT stable yet. Run again when more people finish.")
+    lines.append("")
+
+    lines.append("## 3b. Easier test, inside each person (hide stories, not people)\n")
+    lines.append("Does the model find calm vs stress for the SAME person on stories it did not see?")
+    lines.append("This works even with 1 person. But it is easier than section 3, so report section 3 as the main result.\n")
+    for name in ["logistic regression", "random forest"]:
+        aucs = within_person(z, EYE_FEATURES, models[name], name)
+        lines.append(f"{name:40s} AUC per person (eye only): " + (", ".join(f"{k} {v:.2f}" for k, v in aucs.items()) or "not enough data"))
+    lines.append("")
 
     # Which features does the random forest use most?
     rf = models["random forest"].fit(z[EYE_FEATURES], z["stress"])
@@ -186,7 +221,7 @@ def main():
     lines.append("## 4. Most useful eye features (random forest)\n")
     lines.append(imp.round(3).to_string())
     imp.to_csv(out / "feature_importance.csv")
-    pd.DataFrame([{k: v for k, v in r.items() if k != "per_person"} for r in results]).to_csv(out / "model_scores.csv", index=False)
+    pd.DataFrame([{k: v for k, v in r.items() if k != "per_person"} for r in results], columns=["model", "accuracy", "balanced_accuracy", "auc", "features"]).to_csv(out / "model_scores.csv", index=False)
 
     text = "\n".join(lines)
     (out / "results.md").write_text(text)
