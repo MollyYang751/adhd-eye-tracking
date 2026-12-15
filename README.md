@@ -6,6 +6,7 @@ The webcam follows their eyes. There are **5 parts: calm, stress, calm, stress, 
 - Live site: https://mollyyang751.github.io/adhd-eye-tracking/app/
 - Practice run: https://mollyyang751.github.io/adhd-eye-tracking/app/?demo=1
 - The old version (v4) is still in `old-v4/` and at `/old-v4/demo/`.
+- **New: Focus Timer prototype** (eye tracking + AI detects distraction, then a short timer helps you focus): https://mollyyang751.github.io/adhd-eye-tracking/focus/ . See `focus/GUIDE.md`.
 
 ## Why one line and big letters?
 

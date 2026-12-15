@@ -213,6 +213,13 @@ const Tracker = (function () {
     get mode() { return state.mode; },
     get latest() { return state.latest; },
     get rowCount() { return state.rows.length; },
+    // The saved rows of the last ms milliseconds (used by the focus timer prototype in ../focus/).
+    recentRows(ms) {
+      const from = performance.now() - ms;
+      const out = [];
+      for (let i = state.rows.length - 1; i >= 0 && state.rows[i].t_ms >= from; i -= 1) out.push(state.rows[i]);
+      return out.reverse();
+    },
     info() { return { mode: state.mode, webgazer_version: WEBGAZER_VERSION, memory: MEMORY, rows: state.rows.length }; },
   };
 })();

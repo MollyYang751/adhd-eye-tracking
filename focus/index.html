@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Focus Timer (prototype)</title>
+  <link rel="stylesheet" href="../app/style.css">
+  <link rel="stylesheet" href="focus.css">
+</head>
+<body>
+  <div id="topbar" hidden><span class="tb-left"></span><span class="tb-right"></span></div>
+  <div id="countdown" hidden></div>
+  <div id="meter" hidden><span class="meter-dot"></span><span class="meter-text">Focus AI</span><span class="meter-bar"><span class="meter-fill"></span></span></div>
+  <div id="sprint-banner" hidden></div>
+  <main id="screen"></main>
+  <button id="stop" type="button" hidden>End session</button>
+  <!-- Order matters: stories (reused from the study), tracker (reused), AI, then the app. -->
+  <script src="../app/stories.js"></script>
+  <script src="../app/tracker.js"></script>
+  <script src="ai.js"></script>
+  <script src="focus.js"></script>
+</body>
+</html>
