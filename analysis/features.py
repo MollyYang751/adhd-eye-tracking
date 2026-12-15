@@ -9,7 +9,12 @@ plus the label: stress = 0 (calm part: A1, A2, A3) or 1 (stress part: B1, B2).
 Use:
     python features.py my_data
 This reads every  P??_gaze.csv / P??_sentences.csv / P??_session.json  in my_data
-and writes  my_data/features.csv
+(also inside sub-folders, like the Google Drive folders) and writes
+  my_data/features.csv   (the table for train.py)
+  my_data/quality.csv    (simple checks: reading speed, calibration, ratings)
+  my_data/excluded.csv   (people who were left out, and why)
+Demo runs (ID starts with D), NOID runs and unfinished runs are skipped.
+To leave someone out yourself:  python features.py my_data --leave-out P1234
 
 Ideas from Hutt et al. (2023): webcam gaze is not exact, so we use simple,
 "coarse" features: how many gaze points, how spread out they are, and how much
@@ -159,32 +164,102 @@ def person_features(folder, pid):
     return rows
 
 
+def find_sessions(folder):
+    """Find every *_session.json in the folder AND in its sub-folders
+    (Google Drive makes one sub-folder per session, for example P1234_2026-12-08_05-49-51)."""
+    found = {}
+    for f in sorted(folder.rglob("*_session.json")):
+        pid = f.name.replace("_session.json", "")
+        try:
+            session = json.loads(f.read_text())
+        except Exception:
+            print(f"  {pid}: session file cannot be read, skipped")
+            continue
+        # Skip test runs and broken runs
+        if pid.startswith("D") or pid == "NOID":
+            print(f"  {pid}: demo / test run, skipped")
+            continue
+        if session.get("stopped_early"):
+            print(f"  {pid}: stopped early (not finished), skipped")
+            continue
+        # Same person twice? Keep the newest finished session.
+        if pid in found and found[pid][1].get("started_at", "") > session.get("started_at", ""):
+            continue
+        found[pid] = (f.parent, session)
+    return found
+
+
+def quality_row(folder, pid, session):
+    """Simple quality numbers for one person, to help YOU decide if the data is real reading."""
+    sent = pd.read_csv(folder / f"{pid}_sentences.csv")
+    ans = pd.read_csv(folder / f"{pid}_answers.csv") if (folder / f"{pid}_answers.csv").exists() else None
+    real = sent[sent["part"].astype(str).str.match(r"^[ABC]\d?$")]
+    words = real["chars"].sum() / 5.5
+    minutes_reading = real["duration_ms"].sum() / 60000
+    stress_parts = real[real["part"].astype(str).str.startswith("B")]
+    ratings = [r["stress"] for r in session.get("ratings", [])]
+    ok, worst = calibration_check(session)
+    row = {
+        "participant": pid,
+        "session_minutes": round((pd.Timestamp(session["ended_at"]) - pd.Timestamp(session["started_at"])).total_seconds() / 60, 1)
+        if session.get("ended_at") else None,
+        "parts_done": real["part"].nunique(),
+        "worst_calibration_px": worst,
+        "gaze_rows": session.get("tracker", {}).get("rows"),
+        "words_per_minute": round(words / minutes_reading) if minutes_reading else None,
+        "stress_sentences_timed_out_%": round(100 * stress_parts["timed_out"].mean()) if len(stress_parts) else None,
+        "questions_correct_%": round(100 * ans[ans["part"] != "practice"]["correct"].mean()) if ans is not None else None,
+        "stress_ratings": " ".join(str(r) for r in ratings),
+    }
+    warn = []
+    if row["parts_done"] < 5:
+        warn.append("not all 5 parts")
+    if not ok:
+        warn.append("calibration too bad")
+    if row["words_per_minute"] and row["words_per_minute"] > 500:
+        warn.append("reads too fast to be real reading (>500 words/min)")
+    if len(set(ratings)) == 1:
+        warn.append("all stress ratings are the same")
+    row["warnings"] = "; ".join(warn) or "none"
+    return row
+
+
 def main():
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "data")
-    ids = sorted(p.name.replace("_session.json", "") for p in folder.glob("*_session.json"))
-    if not ids:
-        sys.exit(f"No *_session.json files in {folder}. Put all downloaded files in that folder.")
-    rows, excluded = [], []
-    for pid in ids:
+    # People YOU decide to leave out, for example a test run:  python features.py my_data --leave-out P1234
+    leave_out = set(sys.argv[sys.argv.index("--leave-out") + 1].split(",")) if "--leave-out" in sys.argv else set()
+    sessions = find_sessions(folder)
+    if not sessions:
+        sys.exit(f"No finished *_session.json files in {folder}.")
+    rows, excluded, quality = [], [], []
+    for pid, (pfolder, session) in sorted(sessions.items()):
         try:
-            session = json.loads((folder / f"{pid}_session.json").read_text())
+            quality.append(quality_row(pfolder, pid, session))
+            if pid in leave_out:
+                excluded.append({"participant": pid, "worst_calibration_error_px": None, "reason": "left out by you (--leave-out)"})
+                print(f"  {pid}: LEFT OUT (your choice)")
+                continue
             ok, worst = calibration_check(session)
             if not ok:
                 excluded.append({"participant": pid, "worst_calibration_error_px": worst,
                                  "reason": f"calibration error above {MAX_CALIBRATION_ERROR_PX} px" if worst else "no calibration"})
                 print(f"  {pid}: EXCLUDED (calibration error {worst} px > {MAX_CALIBRATION_ERROR_PX})")
                 continue
-            rows += person_features(folder, pid)
+            rows += person_features(pfolder, pid)
             print(f"  {pid}: ok (calibration error {worst} px)")
         except FileNotFoundError as e:
             print(f"  {pid}: missing file ({e.filename}), skipped")
+    q = pd.DataFrame(quality)
+    q.to_csv(folder / "quality.csv", index=False)
+    print("\nQuality check (also saved in quality.csv):")
+    print(q.to_string(index=False))
     pd.DataFrame(excluded, columns=["participant", "worst_calibration_error_px", "reason"]).to_csv(folder / "excluded.csv", index=False)
     if not rows:
         sys.exit("No people left after the exclusion rule.")
     table = pd.DataFrame(rows)
     out = folder / "features.csv"
     table.to_csv(out, index=False)
-    print(f"Saved {len(table)} sentences from {table['participant'].nunique()} people -> {out}")
+    print(f"\nSaved {len(table)} sentences from {table['participant'].nunique()} people -> {out}")
 
 
 if __name__ == "__main__":

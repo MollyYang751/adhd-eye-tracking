@@ -1,0 +1,7 @@
+model,accuracy,balanced_accuracy,auc,features
+chance (always guess the most common),0.6,0.5,0.5,eye features only
+logistic regression,0.6388888888888888,0.6189814814814816,0.6878858024691359,eye features only
+random forest,0.6266666666666667,0.5949074074074074,0.653451646090535,eye features only
+chance (always guess the most common),0.6,0.5,0.5,eye + reading time
+logistic regression,0.6355555555555555,0.6143518518518518,0.6764146090534978,eye + reading time
+random forest,0.6377777777777778,0.6037037037037036,0.6702829218106996,eye + reading time

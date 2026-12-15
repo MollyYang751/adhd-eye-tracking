@@ -2,6 +2,21 @@
 
 Two commands do everything. You do not need AI experience.
 
+## 0. Easiest way: Google Colab (no install, reads your Drive)
+
+1. Go to **https://colab.research.google.com**
+2. Click **File → Upload notebook**. Choose `adhd_analysis_colab.ipynb`.
+3. Press ▶ on each box, from top to bottom. (Or **Runtime → Run all**.)
+4. When it asks, allow access to your Google Drive.
+5. At the end, a `results.zip` downloads. Open `results.md`.
+
+The notebook only **copies** your Drive files. It does not change your Drive.
+When more people finish, run it again. New people are found automatically.
+
+To leave out a person (for example a test run), write the ID in Step 2: `LEAVE_OUT = 'P1234'`.
+
+The rest of this guide is for running on your own computer.
+
 ## 1. Install (only once)
 
 Install Python 3.9 or newer. Open a terminal in this `analysis` folder and type:
@@ -71,6 +86,14 @@ changed in the stress part and goes **back** in the next calm part, the change w
 
 **Part 2d, A1 vs A3 (tiredness check).** Both are calm (start and end). If they are similar, tiredness did not change the eyes much.
 
+**Quality check (`quality.csv`).** One row per person: minutes, calibration error, reading speed
+(words per minute), how many stress sentences timed out, % correct, and the stress ratings.
+The `warnings` column flags strange data, for example "reads too fast to be real reading".
+You decide if that person stays in. Write your reason in the report.
+
+**Part 3b, easier test inside each person.** Works with only 1 person. The model hides some stories
+and guesses them for the same person. Good to show early, but report Part 3 as the main result.
+
 **Part 3, AI model.** (Uses all 5 parts.) Can the eye features tell calm parts from stress parts?
 - *Leave-one-person-out*: the model learns from all people but one, then guesses for that one new person.
   This is repeated for every person.
@@ -83,3 +106,17 @@ changed in the stress part and goes **back** in the next calm part, the change w
 
 Before the model, every feature is changed to "higher or lower than this person's own average".
 People are very different (glasses, light, camera). This step removes those differences.
+
+## 6. Eye-only features (added 2026-12-14)
+
+`eye_features.py` makes features from the **eyes only** (no face size, no head movement).
+It finds fixations (the eyes stay still for 100 ms or more) and saccades (jumps between fixations).
+
+```
+python eye_features.py my_data
+```
+
+It writes `my_data/eye_features.csv`: gaze speed, fixation length, fixations per second,
+saccade size, backward jumps, up-down jumps, distance from the sentence, and time on the sentence.
+We used this because the first model mostly used face size (people lean in when stressed),
+and we wanted to know what the **eyes** do.
